@@ -59,6 +59,7 @@ export interface Quote {
   discountType: 'percent' | 'amount';
   discountValue: number;
   tndnRate: number;
+  tndnBase?: 'profit' | 'revenue';
   otherCosts: number;
   notes: string;
   rows: QuoteRow[];

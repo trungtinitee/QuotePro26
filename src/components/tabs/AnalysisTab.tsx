@@ -14,12 +14,11 @@ import {
 import {
   money,
   formatDecimalInput,
-  parseDecimalInput,
   formatMoneyInput,
   parseMoneyInput,
   formatMoneyLive,
-  normalizeCommaDecimal,
 } from '../../utils/currency';
+import { DecimalInput } from '../common/DecimalInput';
 
 export const AnalysisTab: React.FC = () => {
   const { currentQuote, updateCurrentQuote, findCatalogPrice } = useApp();
@@ -32,6 +31,7 @@ export const AnalysisTab: React.FC = () => {
   });
 
   const taxRate = Math.max(0, Number(currentQuote.tndnRate) || 0);
+  const taxBase: 'profit' | 'revenue' = currentQuote.tndnBase === 'revenue' ? 'revenue' : 'profit';
   const otherCosts = Math.max(0, Number(currentQuote.otherCosts) || 0);
 
   const items = useMemo(() => {
@@ -83,7 +83,14 @@ export const AnalysisTab: React.FC = () => {
 
     const revenue = Math.max(0, subtotal - discount);
     const estimatedProfit = revenue - costTotal;
-    const estimatedTax = estimatedProfit > 0 ? (estimatedProfit * taxRate) / 100 : 0;
+    const estimatedTax =
+      taxBase === 'revenue'
+        ? revenue > 0
+          ? (revenue * taxRate) / 100
+          : 0
+        : estimatedProfit > 0
+          ? (estimatedProfit * taxRate) / 100
+          : 0;
     const finalProfit = estimatedProfit - estimatedTax - otherCosts;
     const margin = revenue > 0 ? (estimatedProfit / revenue) * 100 : 0;
     const finalMargin = revenue > 0 ? (finalProfit / revenue) * 100 : 0;
@@ -102,7 +109,7 @@ export const AnalysisTab: React.FC = () => {
       itemDetails,
       missingItems,
     };
-  }, [items, currentQuote.discountEnabled, currentQuote.discountType, currentQuote.discountValue, taxRate, otherCosts, findCatalogPrice]);
+  }, [items, currentQuote.discountEnabled, currentQuote.discountType, currentQuote.discountValue, taxRate, taxBase, otherCosts, findCatalogPrice]);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -127,33 +134,68 @@ export const AnalysisTab: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5">
         <h3 className="font-bold text-sm text-slate-800 mb-3 flex items-center gap-2">
           <Receipt className="w-4 h-4 text-slate-500" />
-          <span>Thông số chi phí &amp; thuế thu nhập</span>
+          <span>Thông số chi phí &amp; thuế</span>
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           <div>
             <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-              Thuế thu nhập doanh nghiệp - TNDN (%)
+              Cơ sở tính thuế
+            </label>
+            <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 min-h-[40px]">
+              <button
+                type="button"
+                onClick={() => updateCurrentQuote({ tndnBase: 'profit' })}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  taxBase === 'profit'
+                    ? 'bg-emerald-800 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Trên lợi nhuận
+              </button>
+              <button
+                type="button"
+                onClick={() => updateCurrentQuote({ tndnBase: 'revenue' })}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  taxBase === 'revenue'
+                    ? 'bg-emerald-800 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Trên doanh thu
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1">
+              {taxBase === 'revenue'
+                ? 'Tính tỷ lệ thuế trực tiếp trên doanh thu thuần chưa VAT'
+                : 'Tính thuế TNDN trên phần lợi nhuận gộp dương'}
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+              {taxBase === 'revenue' ? 'Tỷ lệ thuế trên doanh thu (%)' : 'Thuế TNDN trên lợi nhuận (%)'}
             </label>
             <div className="relative">
-              <input
-                type="text"
-                inputMode="decimal"
-                value={formatDecimalInput(currentQuote.tndnRate ?? 20)}
-                onInput={(e) => normalizeCommaDecimal(e.currentTarget)}
-                onChange={(e) =>
-                  updateCurrentQuote({ tndnRate: parseDecimalInput(e.target.value) })
-                }
+              <DecimalInput
+                value={currentQuote.tndnRate ?? 20}
+                onChange={(val) => updateCurrentQuote({ tndnRate: Math.max(0, val) })}
+                placeholder={taxBase === 'revenue' ? '2' : '20'}
                 className="w-full min-h-[40px] px-3 py-2 pr-7 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono text-right font-medium"
               />
               <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">
                 %
               </span>
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">Mặc định 20% theo quy định thuế TNDN hiện hành</p>
+            <p className="text-[10px] text-slate-400 mt-1">
+              {taxBase === 'revenue'
+                ? 'Nhập tỷ lệ % theo phương pháp trực tiếp (VD: 1%, 1,5%, 2%, 5%)'
+                : 'Mặc định 20% theo quy định thuế TNDN hiện hành'}
+            </p>
           </div>
 
-          <div>
+          <div className="sm:col-span-2 lg:col-span-1">
             <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
               Chi phí khác (Vận chuyển, bốc xếp, tiếp khách, v.v.)
             </label>
@@ -243,13 +285,15 @@ export const AnalysisTab: React.FC = () => {
 
         <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            Thuế TNDN ước tính
+            {taxBase === 'revenue' ? 'Thuế theo doanh thu' : 'Thuế TNDN ước tính'}
           </div>
           <div className="text-sm sm:text-lg lg:text-xl font-bold font-mono text-slate-800 mt-1">
             {money(analysis.estimatedTax)}
           </div>
           <div className="text-[10px] text-slate-400 mt-1">
-            {formatDecimalInput(taxRate)}% trên lợi nhuận dương
+            {taxBase === 'revenue'
+              ? `${formatDecimalInput(taxRate)}% trên doanh thu phân tích`
+              : `${formatDecimalInput(taxRate)}% trên lợi nhuận dương`}
           </div>
         </div>
 

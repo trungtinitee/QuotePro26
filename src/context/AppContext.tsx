@@ -108,6 +108,7 @@ export function createNewQuote(existingQuotes: Quote[] = []): Quote {
     discountType: 'percent',
     discountValue: 0,
     tndnRate: 20,
+    tndnBase: 'profit',
     otherCosts: 0,
     notes: '1. Đơn giá trên đã bao gồm chi phí vận chuyển đến công trình.\n2. Thời gian giao hàng: trong vòng 10 - 15 ngày kể từ ngày ký hợp đồng.\n3. Thanh toán: tạm ứng 30% khi ký HĐ, 70% còn lại sau khi nghiệm thu và bàn giao.\n4. Bảo hành thiết bị: 12 tháng kể từ ngày ký biên bản bàn giao.',
     rows: [
