@@ -1,6 +1,5 @@
 import { CompanyInfo, DossierCommon, DossierDocData, DossierState, Quote } from '../types';
 import {
-  money,
   moneyPlain,
   formatDecimalInput,
   numberToVietnameseWords,
@@ -74,16 +73,21 @@ function wordPara(
 ): string {
   const pPr: string[] = [];
   if (opt.align) pPr.push(`<w:jc w:val="${opt.align}"/>`);
-  if (opt.spaceBefore !== undefined) pPr.push(`<w:spacing w:before="${opt.spaceBefore}"/>`);
-  if (opt.spaceAfter !== undefined) pPr.push(`<w:spacing w:after="${opt.spaceAfter}"/>`);
-  if (opt.line !== undefined) pPr.push(`<w:spacing w:line="${opt.line}" w:lineRule="auto"/>`);
-  if (opt.indentLeft !== undefined) pPr.push(`<w:ind w:left="${opt.indentLeft}"/>`);
+  const spacingAttrs: string[] = [];
+  if (opt.spaceBefore !== undefined) spacingAttrs.push(`w:before="${opt.spaceBefore}"`);
+  if (opt.spaceAfter !== undefined) spacingAttrs.push(`w:after="${opt.spaceAfter}"`);
+  if (opt.line !== undefined) spacingAttrs.push(`w:line="${opt.line}" w:lineRule="auto"`);
+  if (spacingAttrs.length > 0) {
+    pPr.push(`<w:spacing ${spacingAttrs.join(' ')}/>`);
+  }
   if (opt.keepNext) pPr.push('<w:keepNext/>');
   if (opt.borderBottom) {
-    const li = opt.borderLeftIndent ?? 0;
+    const li = opt.borderLeftIndent ?? opt.indentLeft ?? 0;
     const ri = opt.borderRightIndent ?? 0;
     pPr.push(`<w:ind w:left="${li}" w:right="${ri}"/>`);
     pPr.push('<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="111111"/></w:pBdr>');
+  } else if (opt.indentLeft !== undefined) {
+    pPr.push(`<w:ind w:left="${opt.indentLeft}"/>`);
   }
   const defaultRun: RunOptions = {
     bold: opt.bold,
@@ -596,11 +600,24 @@ export async function exportDossierDocToWord(
   filename: string
 ): Promise<void> {
   const currentDocData: DossierDocData = dossier.docs?.[activeType] || {};
+  const roundedGrandTotal = Math.round(grandTotal);
+  const resolvedAdvanceRate =
+    currentDocData.advanceRate ?? dossier.docs?.contract?.advanceRate ?? 30;
+  const resolvedAdvanceAmount =
+    currentDocData.advanceAmountManual && currentDocData.advanceAmount !== undefined
+      ? currentDocData.advanceAmount
+      : Math.round((roundedGrandTotal * resolvedAdvanceRate) / 100);
+  const resolvedRemainingAmount =
+    currentDocData.remainingAmountManual && currentDocData.remainingAmount !== undefined
+      ? currentDocData.remainingAmount
+      : Math.max(0, roundedGrandTotal - resolvedAdvanceAmount);
+
   const partyBName =
+    dossier.customTexts?.[`${activeType}_partyB_name`] ||
     dossier.customTexts?.['partyB_name'] ||
     dossier.common.partyB.name ||
     company.name ||
-    'CÔNG TY TNHH TƯ VẤN – ĐẦU TƯ MÔI TRƯỜNG D-V-N';
+    '';
   const contractNo = dossier.common.contractNo || currentQuote.no || '01/2026/HĐKT';
   const docDate = currentDocData.date || dossier.common.contractDate || currentQuote.date || new Date().toISOString().split('T')[0];
   const docLocation = currentDocData.location || dossier.common.location || 'Đồng Tháp';
@@ -757,7 +774,7 @@ export async function exportDossierDocToWord(
 
     bodyParas.push(
       wordPara(
-        `Tổng giá trị thanh toán: ${money(grandTotal)} đồng (Đã bao gồm thuế GTGT ${formatDecimalInput(currentQuote.vat)}%)`,
+        `Tổng giá trị thanh toán: ${moneyPlain(grandTotal)} đồng (Đã bao gồm thuế GTGT ${formatDecimalInput(currentQuote.vat)}%)`,
         { align: 'right', bold: true, spaceBefore: 40, spaceAfter: 20 } as any
       )
     );
@@ -769,7 +786,7 @@ export async function exportDossierDocToWord(
     bodyParas.push(wordPara('Điều 2. Giá trị hợp đồng và Phương thức thanh toán', { bold: true, spaceBefore: 60, spaceAfter: 20 } as any));
     const art2Text = getCustom(
       'article2',
-      `- Tổng giá trị hợp đồng trọn gói là: ${money(grandTotal)} đồng (Bằng chữ: ${numberToVietnameseWords(grandTotal)}). Giá trên đã bao gồm thuế GTGT, chi phí vận chuyển, lắp đặt, bảo hành và các chi phí liên quan.\n- Phương thức thanh toán: Chuyển khoản vào tài khoản ngân hàng của Bên B.\n- Tiến độ thanh toán:\n+ Đợt 1: Bên A tạm ứng ${currentDocData.advanceRate ?? 30}% giá trị hợp đồng, tương đương ${money(currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100))} đồng ngay sau khi ký hợp đồng để Bên B chuẩn bị vật tư thiết bị.\n+ Đợt 2: Bên A thanh toán ${100 - (currentDocData.advanceRate ?? 30)}% giá trị còn lại, tương đương ${money(currentDocData.remainingAmount ?? (grandTotal - Math.round((grandTotal * 30) / 100)))} đồng trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký Biên bản nghiệm thu hoàn thành đưa vào sử dụng và nhận đầy đủ hóa đơn GTGT hợp lệ.`
+      `- Tổng giá trị hợp đồng trọn gói là: ${moneyPlain(grandTotal)} đồng (Bằng chữ: ${numberToVietnameseWords(grandTotal)}). Giá trên đã bao gồm thuế GTGT, chi phí vận chuyển, lắp đặt, bảo hành và các chi phí liên quan.\n- Phương thức thanh toán: Chuyển khoản vào tài khoản ngân hàng của Bên B.\n- Tiến độ thanh toán:\n+ Đợt 1: Bên A tạm ứng ${resolvedAdvanceRate}% giá trị hợp đồng, tương đương ${moneyPlain(resolvedAdvanceAmount)} đồng ngay sau khi ký hợp đồng để Bên B chuẩn bị vật tư thiết bị.\n+ Đợt 2: Bên A thanh toán ${100 - resolvedAdvanceRate}% giá trị còn lại, tương đương ${moneyPlain(resolvedRemainingAmount)} đồng trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký Biên bản nghiệm thu hoàn thành đưa vào sử dụng và nhận đầy đủ hóa đơn GTGT hợp lệ.`
     );
     bodyParas.push(...textToParas(art2Text));
 
@@ -1016,16 +1033,16 @@ export async function exportDossierDocToWord(
 
     // Điều 2
     bodyParas.push(wordPara('Điều 2. Quyết toán giá trị hợp đồng', { bold: true, spaceBefore: 40, spaceAfter: 20 } as any));
-    const advancePaid = currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100);
-    const remainingToPay = currentDocData.remainingAmount ?? (grandTotal - advancePaid);
+    const advancePaid = resolvedAdvanceAmount;
+    const remainingToPay = resolvedRemainingAmount;
 
     bodyParas.push(
-      wordPara(`- Giá trị hợp đồng ký kết ban đầu: ${money(grandTotal)} đồng.`, { indentLeft: 200, spaceAfter: 15 }),
+      wordPara(`- Giá trị hợp đồng ký kết ban đầu: ${moneyPlain(grandTotal)} đồng.`, { indentLeft: 200, spaceAfter: 15 }),
       wordPara('- Giá trị phát sinh tăng / giảm: 0 đồng.', { indentLeft: 200, spaceAfter: 15 }),
-      wordPara(`- Tổng giá trị nghiệm thu quyết toán: ${money(grandTotal)} đồng (Đã bao gồm thuế GTGT ${formatDecimalInput(currentQuote.vat)}%).`, { indentLeft: 200, spaceAfter: 15, bold: true } as any),
+      wordPara(`- Tổng giá trị nghiệm thu quyết toán: ${moneyPlain(grandTotal)} đồng (Đã bao gồm thuế GTGT ${formatDecimalInput(currentQuote.vat)}%).`, { indentLeft: 200, spaceAfter: 15, bold: true } as any),
       wordPara(`(Bằng chữ: ${numberToVietnameseWords(grandTotal)}).`, { indentLeft: 400, italic: true, spaceAfter: 20 }),
-      wordPara(`- Số tiền Bên A đã thanh toán tạm ứng: ${money(advancePaid)} đồng.`, { indentLeft: 200, spaceAfter: 15 }),
-      wordPara(`- Số tiền còn lại Bên A có trách nhiệm thanh toán cho Bên B: ${money(remainingToPay)} đồng.`, { indentLeft: 200, bold: true, spaceAfter: 15 } as any),
+      wordPara(`- Số tiền Bên A đã thanh toán tạm ứng: ${moneyPlain(advancePaid)} đồng.`, { indentLeft: 200, spaceAfter: 15 }),
+      wordPara(`- Số tiền còn lại Bên A có trách nhiệm thanh toán cho Bên B: ${moneyPlain(remainingToPay)} đồng.`, { indentLeft: 200, bold: true, spaceAfter: 15 } as any),
       wordPara(`(Bằng chữ: ${numberToVietnameseWords(remainingToPay)}).`, { indentLeft: 400, italic: true, spaceAfter: 30 })
     );
 
@@ -1033,7 +1050,7 @@ export async function exportDossierDocToWord(
     bodyParas.push(wordPara('Điều 3. Phương thức và thời hạn thanh toán số tiền còn lại', { bold: true, spaceBefore: 40, spaceAfter: 20 } as any));
     const art3 = getCustom(
       'article3',
-      `Bên A có trách nhiệm thanh toán dứt điểm số tiền còn lại là ${money(remainingToPay)} đồng bằng hình thức chuyển khoản vào tài khoản ngân hàng của Bên B trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký biên bản thanh lý này và nhận hóa đơn tài chính hợp lệ.`
+      `Bên A có trách nhiệm thanh toán dứt điểm số tiền còn lại là ${moneyPlain(remainingToPay)} đồng bằng hình thức chuyển khoản vào tài khoản ngân hàng của Bên B trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký biên bản thanh lý này và nhận hóa đơn tài chính hợp lệ.`
     );
     bodyParas.push(...textToParas(art3));
 
@@ -1087,13 +1104,13 @@ export async function exportDossierDocToWord(
     );
     bodyParas.push(...textToParas(intro, { spaceBefore: 40 }));
 
-    const advancePaid = currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100);
-    const remainingToPay = currentDocData.remainingAmount ?? (grandTotal - advancePaid);
+    const advancePaid = resolvedAdvanceAmount;
+    const remainingToPay = resolvedRemainingAmount;
 
     bodyParas.push(
-      wordPara(`1. Tổng giá trị nghiệm thu quyết toán hợp đồng: ${money(grandTotal)} đồng.`, { indentLeft: 200, spaceAfter: 15, bold: true } as any),
-      wordPara(`2. Số tiền Quý Công ty đã thanh toán tạm ứng đợt 1: ${money(advancePaid)} đồng.`, { indentLeft: 200, spaceAfter: 15 }),
-      wordPara(`3. Số tiền đề nghị thanh toán đợt này: ${money(remainingToPay)} đồng.`, { indentLeft: 200, bold: true, size: 28, spaceAfter: 15 } as any),
+      wordPara(`1. Tổng giá trị nghiệm thu quyết toán hợp đồng: ${moneyPlain(grandTotal)} đồng.`, { indentLeft: 200, spaceAfter: 15, bold: true } as any),
+      wordPara(`2. Số tiền Quý Công ty đã thanh toán tạm ứng đợt 1: ${moneyPlain(advancePaid)} đồng.`, { indentLeft: 200, spaceAfter: 15 }),
+      wordPara(`3. Số tiền đề nghị thanh toán đợt này: ${moneyPlain(remainingToPay)} đồng.`, { indentLeft: 200, bold: true, size: 28, spaceAfter: 15 } as any),
       wordPara(`(Bằng chữ: ${numberToVietnameseWords(remainingToPay)}).`, { indentLeft: 400, italic: true, spaceAfter: 30 })
     );
 
@@ -1123,7 +1140,7 @@ export async function exportDossierDocToWord(
         {
           title: 'KẾ TOÁN TRƯỞNG',
           subtitle: '(Ký, họ tên)',
-          signer: dossier.common.partyB.rep || '—',
+          signer: currentDocData.accountantName || '',
         },
         {
           title: 'GIÁM ĐỐC',

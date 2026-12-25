@@ -3,7 +3,10 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 
 console.log('1. Building app with Vite...');
-execSync('npm run build', { stdio: 'inherit' });
+execSync('npm run build', {
+  stdio: 'inherit',
+  env: { ...process.env, NODE_ENV: 'production' },
+});
 
 console.log('2. Inlining assets into a single standalone HTML file...');
 const distDir = path.resolve('dist');
@@ -24,22 +27,22 @@ const jsContent = fs.readFileSync(path.join(assetsDir, jsFile), 'utf8');
 
 // Replace external stylesheet with inline <style>
 html = html.replace(
-  /<link\s+rel="stylesheet"[^>]*href="\/assets\/[^"]+"[^>]*>/i,
-  `<style>\n${cssContent}\n</style>`
+  /<link\s+rel="stylesheet"[^>]*href="(?:\.?\/)?assets\/[^"]+"[^>]*>/i,
+  () => `<style>\n${cssContent}\n</style>`
 );
 
 // Remove modulepreload links
 html = html.replace(/<link\s+rel="modulepreload"[^>]*>\s*/gi, '');
 
 // Remove external script link
-html = html.replace(/<script\s+type="module"[^>]*src="\/assets\/[^"]+"[^>]*><\/script>\s*/i, '');
+html = html.replace(/<script\s+type="module"[^>]*src="(?:\.?\/)?assets\/[^"]+"[^>]*><\/script>\s*/i, '');
 
 // Safely escape any </script in the JS bundle
 const safeJs = jsContent.replace(/<\/script/gi, '<\\/script');
 
 // Insert inline script inside body before closing tag
 const inlineScript = `<script type="module">\n${safeJs}\n</script>`;
-html = html.replace('</body>', `${inlineScript}\n</body>`);
+html = html.replace('</body>', () => `${inlineScript}\n</body>`);
 
 // Output files
 const outputs = [

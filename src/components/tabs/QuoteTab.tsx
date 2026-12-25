@@ -69,21 +69,67 @@ export const QuoteTab: React.FC = () => {
   const [companyExpanded, setCompanyExpanded] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
-  // Logo upload handler
+  // Logo upload handler with canvas resize/compression (max 320px) to prevent localStorage overflow
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
       showToast('Vui lòng chọn ảnh định dạng PNG, JPG hoặc WebP.', 'error');
+      e.target.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      updateCompany({ logo: String(reader.result || '') });
-      showToast('Đã cập nhật logo công ty.');
-      e.target.value = '';
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const MAX_DIM = 320;
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        if (!srcW || !srcH) {
+          throw new Error('Kích thước ảnh không hợp lệ.');
+        }
+
+        const scale = Math.min(1, MAX_DIM / Math.max(srcW, srcH));
+        const targetW = Math.max(1, Math.round(srcW * scale));
+        const targetH = Math.max(1, Math.round(srcH * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          throw new Error('Không khởi tạo được bộ xử lý ảnh.');
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.clearRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        // Prefer compact WebP (supports transparency & converted to PNG on Word export), fallback to PNG
+        const webpDataUrl = canvas.toDataURL('image/webp', 0.85);
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const compressedDataUrl =
+          webpDataUrl.startsWith('data:image/webp') && webpDataUrl.length < pngDataUrl.length
+            ? webpDataUrl
+            : pngDataUrl;
+
+        updateCompany({ logo: compressedDataUrl });
+        showToast('Đã nén và cập nhật logo công ty.');
+      } catch (err: any) {
+        console.error('Logo compression error:', err);
+        showToast('Không thể xử lý ảnh logo: ' + (err?.message || err), 'error');
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+        e.target.value = '';
+      }
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      e.target.value = '';
+      showToast('Không thể đọc tệp ảnh logo đã chọn.', 'error');
+    };
+    img.src = objectUrl;
   };
 
   // Calculations
@@ -536,29 +582,26 @@ export const QuoteTab: React.FC = () => {
                     <option value="amount">Số tiền</option>
                   </select>
 
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={
-                      currentQuote.discountType === 'amount'
-                        ? formatMoneyInput(currentQuote.discountValue)
-                        : formatDecimalInput(currentQuote.discountValue)
-                    }
-                    onInput={(e) =>
-                      currentQuote.discountType === 'amount'
-                        ? formatMoneyLive(e.currentTarget)
-                        : normalizeCommaDecimal(e.currentTarget)
-                    }
-                    onChange={(e) => {
-                      const val =
-                        currentQuote.discountType === 'amount'
-                          ? parseMoneyInput(e.target.value)
-                          : parseDecimalInput(e.target.value);
-                      updateCurrentQuote({ discountValue: val });
-                    }}
-                    placeholder="0"
-                    className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono text-right min-h-[40px]"
-                  />
+                  {currentQuote.discountType === 'percent' ? (
+                    <DecimalInput
+                      value={currentQuote.discountValue}
+                      onChange={(val) => updateCurrentQuote({ discountValue: val })}
+                      placeholder="0"
+                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono text-right min-h-[40px]"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={formatMoneyInput(currentQuote.discountValue)}
+                      onInput={(e) => formatMoneyLive(e.currentTarget)}
+                      onChange={(e) =>
+                        updateCurrentQuote({ discountValue: parseMoneyInput(e.target.value) })
+                      }
+                      placeholder="0"
+                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono text-right min-h-[40px]"
+                    />
+                  )}
                 </div>
               )}
             </div>

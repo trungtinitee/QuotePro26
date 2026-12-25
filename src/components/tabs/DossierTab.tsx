@@ -91,7 +91,7 @@ const EditableA4Block: React.FC<{
 };
 
 export const DossierTab: React.FC = () => {
-  const { currentQuote, updateCurrentQuote, company, showToast, saveQuote } = useApp();
+  const { currentQuote, updateCurrentQuote, company, showToast, showNotice, saveQuote, printDossier } = useApp();
   const [activeType, setActiveType] = useState<string>('contract');
   const [viewMode, setViewMode] = useState<'preview' | 'form'>('preview');
   const [isInlineEditing, setIsInlineEditing] = useState<boolean>(false);
@@ -124,12 +124,11 @@ export const DossierTab: React.FC = () => {
   const vatAmount = (taxable * (Number(currentQuote.vat) || 0)) / 100;
   const grandTotal = taxable + vatAmount;
 
-  // Initialize dossier defaults
+  // Initialize dossier defaults (immutable — never mutate existing.docs inside useMemo)
   const dossier: DossierState = useMemo(() => {
     const existing = currentQuote.dossier;
+    const roundedGrandTotal = Math.round(grandTotal);
     const defaultAdvanceRate = 30; // 30% default advance
-    const defaultAdvanceAmount = Math.round((grandTotal * defaultAdvanceRate) / 100);
-    const defaultRemaining = grandTotal - defaultAdvanceAmount;
 
     const common: DossierCommon = {
       contractNo: existing?.common?.contractNo || currentQuote.no || 'HĐ-2026/D-V-N',
@@ -143,48 +142,69 @@ export const DossierTab: React.FC = () => {
         name: existing?.common?.partyA?.name || currentQuote.company || currentQuote.customer || 'CÔNG TY TNHH KHÁCH HÀNG',
         rep: existing?.common?.partyA?.rep || currentQuote.customer || 'Nguyễn Văn A',
         title: existing?.common?.partyA?.title || 'Giám đốc',
-        address: existing?.common?.partyA?.address || currentQuote.address || 'Khu công nghiệp, tỉnh Đồng Tháp',
+        address: existing?.common?.partyA?.address || currentQuote.address || '',
         phone: existing?.common?.partyA?.phone || currentQuote.phone || '',
         tax: existing?.common?.partyA?.tax || '',
         bank: existing?.common?.partyA?.bank || '',
       },
       partyB: {
-        name: existing?.common?.partyB?.name || company.name || 'CÔNG TY TNHH TƯ VẤN – ĐẦU TƯ MÔI TRƯỜNG D-V-N',
-        rep: existing?.common?.partyB?.rep || currentQuote.creator || 'Lê Hoàng Trung',
+        name: existing?.common?.partyB?.name || company.name || '',
+        rep: existing?.common?.partyB?.rep || currentQuote.creator || '',
         title: existing?.common?.partyB?.title || 'Giám đốc',
-        address: existing?.common?.partyB?.address || company.address || 'Số 142/3, QL 80, ấp An Hòa, Xã An Nhơn, Huyện Châu Thành, Tỉnh Đồng Tháp',
-        phone: existing?.common?.partyB?.phone || company.phone || '0983 234 449',
-        tax: existing?.common?.partyB?.tax || company.tax || '1402223849',
-        bank: existing?.common?.partyB?.bank || company.bank || 'Vietcombank - CN Sa Đéc (STK: 0601000620808)',
+        address: existing?.common?.partyB?.address || company.address || '',
+        phone: existing?.common?.partyB?.phone || company.phone || '',
+        tax: existing?.common?.partyB?.tax || company.tax || '',
+        bank: existing?.common?.partyB?.bank || company.bank || '',
       },
       copiesA: existing?.common?.copiesA || '02',
       copiesB: existing?.common?.copiesB || '02',
     };
 
-    const docs: Record<string, DossierDocData> = existing?.docs || {};
-    // Ensure active document has defaults
-    if (!docs[activeType]) {
-      docs[activeType] = {
-        no: existing?.docs?.[activeType]?.no || `${activeType.toUpperCase().slice(0, 4)}-${common.contractNo}`,
-        date: existing?.docs?.[activeType]?.date || common.contractDate,
-        location: existing?.docs?.[activeType]?.location || common.location,
-        advanceRate: existing?.docs?.[activeType]?.advanceRate ?? defaultAdvanceRate,
-        advanceAmount: existing?.docs?.[activeType]?.advanceAmount ?? defaultAdvanceAmount,
-        remainingAmount: existing?.docs?.[activeType]?.remainingAmount ?? defaultRemaining,
-        paymentDays: existing?.docs?.[activeType]?.paymentDays || '05',
-        invoiceNo: existing?.docs?.[activeType]?.invoiceNo || '0000123',
-        invoiceDate: existing?.docs?.[activeType]?.invoiceDate || common.contractDate,
-        handoverTime: existing?.docs?.[activeType]?.handoverTime || '09 giờ 00 phút',
-        acceptanceTime: existing?.docs?.[activeType]?.acceptanceTime || '14 giờ 30 phút',
-        signA: existing?.docs?.[activeType]?.signA || common.partyA.rep,
-        signATitle: existing?.docs?.[activeType]?.signATitle || common.partyA.title,
-        signB: existing?.docs?.[activeType]?.signB || common.partyB.rep,
-        signBTitle: existing?.docs?.[activeType]?.signBTitle || common.partyB.title,
-        senderName: existing?.docs?.[activeType]?.senderName || common.partyB.rep,
-        receiverName: existing?.docs?.[activeType]?.receiverName || common.partyA.rep,
-        conclusion: existing?.docs?.[activeType]?.conclusion || 'Đạt yêu cầu kỹ thuật theo hồ sơ thiết kế, thiết bị vận hành ổn định và an toàn.',
-      };
-    }
+    const existingDocs = existing?.docs || {};
+    const existingActiveDoc = existingDocs[activeType];
+    const contractAdvanceRate = existingDocs.contract?.advanceRate;
+    const effectiveAdvanceRate =
+      existingActiveDoc?.advanceRate ?? contractAdvanceRate ?? defaultAdvanceRate;
+
+    const autoAdvanceAmount = Math.round((roundedGrandTotal * effectiveAdvanceRate) / 100);
+    const resolvedAdvanceAmount =
+      existingActiveDoc?.advanceAmountManual && existingActiveDoc.advanceAmount !== undefined
+        ? existingActiveDoc.advanceAmount
+        : autoAdvanceAmount;
+    const resolvedRemainingAmount =
+      existingActiveDoc?.remainingAmountManual && existingActiveDoc.remainingAmount !== undefined
+        ? existingActiveDoc.remainingAmount
+        : Math.max(0, roundedGrandTotal - resolvedAdvanceAmount);
+
+    const activeDocWithDefaults: DossierDocData = {
+      no: existingActiveDoc?.no || `${activeType.toUpperCase().slice(0, 4)}-${common.contractNo}`,
+      date: existingActiveDoc?.date || common.contractDate,
+      location: existingActiveDoc?.location || common.location,
+      paymentDays: existingActiveDoc?.paymentDays || '05',
+      invoiceNo: existingActiveDoc?.invoiceNo || '0000123',
+      invoiceDate: existingActiveDoc?.invoiceDate || common.contractDate,
+      handoverTime: existingActiveDoc?.handoverTime || '09 giờ 00 phút',
+      acceptanceTime: existingActiveDoc?.acceptanceTime || '14 giờ 30 phút',
+      signA: existingActiveDoc?.signA || common.partyA.rep,
+      signATitle: existingActiveDoc?.signATitle || common.partyA.title,
+      signB: existingActiveDoc?.signB || common.partyB.rep,
+      signBTitle: existingActiveDoc?.signBTitle || common.partyB.title,
+      senderName: existingActiveDoc?.senderName || common.partyB.rep,
+      receiverName: existingActiveDoc?.receiverName || common.partyA.rep,
+      accountantName: existingActiveDoc?.accountantName || '',
+      conclusion:
+        existingActiveDoc?.conclusion ||
+        'Đạt yêu cầu kỹ thuật theo hồ sơ thiết kế, thiết bị vận hành ổn định và an toàn.',
+      ...(existingActiveDoc || {}),
+      advanceRate: effectiveAdvanceRate,
+      advanceAmount: resolvedAdvanceAmount,
+      remainingAmount: resolvedRemainingAmount,
+    };
+
+    const docs: Record<string, DossierDocData> = {
+      ...existingDocs,
+      [activeType]: activeDocWithDefaults,
+    };
 
     return {
       common,
@@ -232,16 +252,20 @@ export const DossierTab: React.FC = () => {
     });
   };
 
-  const updateDocField = (field: keyof DossierDocData, value: any) => {
+  const updateDocFields = (patch: Partial<DossierDocData>) => {
     updateDossier({
       docs: {
         ...dossier.docs,
         [activeType]: {
           ...(dossier.docs[activeType] || {}),
-          [field]: value,
+          ...patch,
         },
       },
     });
+  };
+
+  const updateDocField = (field: keyof DossierDocData, value: any) => {
+    updateDocFields({ [field]: value });
   };
 
   // Direct custom text modification
@@ -296,20 +320,29 @@ export const DossierTab: React.FC = () => {
   };
 
   // Reset custom texts to system defaults
-  const handleResetDocument = () => {
-    if (confirm('Bạn có chắc chắn muốn khôi phục nội dung văn bản này về mẫu quy chuẩn ban đầu?')) {
-      const nextCustom = { ...(dossier.customTexts || {}) };
-      Object.keys(nextCustom).forEach((k) => {
-        if (k.startsWith(`${activeType}_`)) delete nextCustom[k];
-      });
-      updateDossier({ customTexts: nextCustom });
-      showToast('Đã khôi phục nội dung văn bản về mẫu chuẩn.');
-    }
+  const handleResetDocument = async () => {
+    const ok = await showNotice({
+      title: 'Khôi phục nội dung văn bản mẫu chuẩn?',
+      message:
+        'Bạn có chắc chắn muốn khôi phục nội dung văn bản này về mẫu quy chuẩn ban đầu? Các đoạn văn bản bạn đã sửa trực tiếp trên A4 sẽ được đặt lại.',
+      buttons: [
+        { label: 'Hủy', value: false, variant: 'secondary' },
+        { label: 'Khôi phục mẫu chuẩn', value: true, variant: 'danger' },
+      ],
+    });
+    if (!ok) return;
+
+    const nextCustom = { ...(dossier.customTexts || {}) };
+    Object.keys(nextCustom).forEach((k) => {
+      if (k.startsWith(`${activeType}_`)) delete nextCustom[k];
+    });
+    updateDossier({ customTexts: nextCustom });
+    showToast('Đã khôi phục nội dung văn bản về mẫu chuẩn.');
   };
 
   // High quality print
   const handlePrint = () => {
-    window.print();
+    printDossier();
   };
 
   // Export Word single dossier document
@@ -922,11 +955,16 @@ export const DossierTab: React.FC = () => {
                     type="number"
                     value={currentDocData.advanceRate ?? 30}
                     onChange={(e) => {
-                      const rate = Number(e.target.value) || 0;
-                      const adv = Math.round((grandTotal * rate) / 100);
-                      updateDocField('advanceRate', rate);
-                      updateDocField('advanceAmount', adv);
-                      updateDocField('remainingAmount', grandTotal - adv);
+                      const rate = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                      const roundedTotal = Math.round(grandTotal);
+                      const adv = Math.round((roundedTotal * rate) / 100);
+                      updateDocFields({
+                        advanceRate: rate,
+                        advanceAmount: adv,
+                        remainingAmount: Math.max(0, roundedTotal - adv),
+                        advanceAmountManual: false,
+                        remainingAmountManual: false,
+                      });
                     }}
                     className="w-full px-3 py-2 bg-slate-50 border rounded-lg outline-none font-bold"
                   />
@@ -954,11 +992,27 @@ export const DossierTab: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    value={currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100)}
+                    value={currentDocData.advanceAmount ?? Math.round((Math.round(grandTotal) * (currentDocData.advanceRate ?? 30)) / 100)}
                     onChange={(e) => {
-                      const val = Number(e.target.value) || 0;
-                      updateDocField('advanceAmount', val);
-                      updateDocField('remainingAmount', Math.max(0, grandTotal - val));
+                      const raw = e.target.value.trim();
+                      const roundedTotal = Math.round(grandTotal);
+                      if (raw === '') {
+                        const autoAdv = Math.round((roundedTotal * (currentDocData.advanceRate ?? 30)) / 100);
+                        updateDocFields({
+                          advanceAmount: autoAdv,
+                          advanceAmountManual: false,
+                          remainingAmount: Math.max(0, roundedTotal - autoAdv),
+                          remainingAmountManual: false,
+                        });
+                        return;
+                      }
+                      const val = Math.max(0, Number(raw) || 0);
+                      updateDocFields({
+                        advanceAmount: val,
+                        advanceAmountManual: true,
+                        remainingAmount: Math.max(0, roundedTotal - val),
+                        remainingAmountManual: false,
+                      });
                     }}
                     className="w-full px-3 py-2 bg-slate-50 border rounded-lg outline-none font-bold text-slate-800"
                   />
@@ -970,8 +1024,22 @@ export const DossierTab: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    value={currentDocData.remainingAmount ?? (grandTotal - (currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100)))}
-                    onChange={(e) => updateDocField('remainingAmount', Number(e.target.value) || 0)}
+                    value={currentDocData.remainingAmount ?? Math.max(0, Math.round(grandTotal) - (currentDocData.advanceAmount ?? 0))}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const roundedTotal = Math.round(grandTotal);
+                      if (raw === '') {
+                        updateDocFields({
+                          remainingAmount: Math.max(0, roundedTotal - (currentDocData.advanceAmount ?? 0)),
+                          remainingAmountManual: false,
+                        });
+                        return;
+                      }
+                      updateDocFields({
+                        remainingAmount: Math.max(0, Number(raw) || 0),
+                        remainingAmountManual: true,
+                      });
+                    }}
                     className="w-full px-3 py-2 bg-slate-50 border rounded-lg outline-none font-bold text-emerald-800"
                   />
                 </div>
@@ -998,6 +1066,18 @@ export const DossierTab: React.FC = () => {
                         value={currentDocData.invoiceDate || dossier.common.contractDate}
                         onChange={(e) => updateDocField('invoiceDate', e.target.value)}
                         className="w-full px-3 py-2 bg-slate-50 border rounded-lg outline-none text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                        Họ tên Kế toán trưởng (tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        value={currentDocData.accountantName || ''}
+                        onChange={(e) => updateDocField('accountantName', e.target.value)}
+                        placeholder="Để trống nếu ký tay..."
+                        className="w-full px-3 py-2 bg-slate-50 border rounded-lg outline-none text-slate-800 font-medium"
                       />
                     </div>
                   </>
@@ -1112,7 +1192,7 @@ export const DossierTab: React.FC = () => {
                 onBlur={(e) => handleCustomTextChange('partyB_name', e.currentTarget.innerText)}
                 className={`font-bold text-[11.5pt] uppercase tracking-tight ${isInlineEditing ? 'outline-dashed outline-amber-400 p-0.5' : ''}`}
               >
-                {getCustomText('partyB_name', dossier.common.partyB.name || company.name || 'CÔNG TY TNHH TƯ VẤN – ĐẦU TƯ MÔI TRƯỜNG D-V-N')}
+                {getCustomText('partyB_name', dossier.common.partyB.name || company.name || '')}
               </div>
               <div className="w-24 h-[1px] bg-black mx-auto my-1.5" />
               <div className="text-[11pt]">
@@ -1214,11 +1294,11 @@ export const DossierTab: React.FC = () => {
                 <div className="font-bold pt-2">Điều 2. Giá trị hợp đồng và Phương thức thanh toán</div>
                 <EditableA4Block
                   blockKey="article2"
-                  defaultText={`- Tổng giá trị hợp đồng trọn gói là: ${money(grandTotal)} đồng (Bằng chữ: ${numberToVietnameseWords(grandTotal)}). Giá trên đã bao gồm thuế GTGT, chi phí vận chuyển, lắp đặt, bảo hành và các chi phí liên quan.
+                  defaultText={`- Tổng giá trị hợp đồng trọn gói là: ${moneyPlain(grandTotal)} đồng (Bằng chữ: ${numberToVietnameseWords(grandTotal)}). Giá trên đã bao gồm thuế GTGT, chi phí vận chuyển, lắp đặt, bảo hành và các chi phí liên quan.
 - Phương thức thanh toán: Chuyển khoản vào tài khoản ngân hàng của Bên B.
 - Tiến độ thanh toán:
-+ Đợt 1: Bên A tạm ứng ${currentDocData.advanceRate ?? 30}% giá trị hợp đồng, tương đương ${money(currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100))} đồng ngay sau khi ký hợp đồng để Bên B chuẩn bị vật tư thiết bị.
-+ Đợt 2: Bên A thanh toán ${100 - (currentDocData.advanceRate ?? 30)}% giá trị còn lại, tương đương ${money(currentDocData.remainingAmount ?? (grandTotal - Math.round((grandTotal * 30) / 100)))} đồng trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký Biên bản nghiệm thu hoàn thành đưa vào sử dụng và nhận đầy đủ hóa đơn GTGT hợp lệ.`}
++ Đợt 1: Bên A tạm ứng ${currentDocData.advanceRate ?? 30}% giá trị hợp đồng, tương đương ${moneyPlain(currentDocData.advanceAmount ?? Math.round((Math.round(grandTotal) * (currentDocData.advanceRate ?? 30)) / 100))} đồng ngay sau khi ký hợp đồng để Bên B chuẩn bị vật tư thiết bị.
++ Đợt 2: Bên A thanh toán ${100 - (currentDocData.advanceRate ?? 30)}% giá trị còn lại, tương đương ${moneyPlain(currentDocData.remainingAmount ?? Math.max(0, Math.round(grandTotal) - (currentDocData.advanceAmount ?? 0)))} đồng trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký Biên bản nghiệm thu hoàn thành đưa vào sử dụng và nhận đầy đủ hóa đơn GTGT hợp lệ.`}
                   isEditing={isInlineEditing}
                   onSave={handleCustomTextChange}
                   savedText={dossier.customTexts?.[`${activeType}_article2`]}
@@ -1633,21 +1713,21 @@ Hai bên cùng nhau thống nhất ký biên bản thanh lý hợp đồng kinh 
 
                 <div className="font-bold pt-2">Điều 2. Quyết toán giá trị hợp đồng</div>
                 <div className="pl-4 space-y-1">
-                  <p>- Giá trị hợp đồng ký kết ban đầu: <strong>{money(grandTotal)}</strong> đồng.</p>
+                  <p>- Giá trị hợp đồng ký kết ban đầu: <strong>{moneyPlain(grandTotal)}</strong> đồng.</p>
                   <p>- Giá trị phát sinh tăng / giảm: <strong>0</strong> đồng.</p>
-                  <p>- Tổng giá trị nghiệm thu quyết toán: <strong>{money(grandTotal)}</strong> đồng (Đã bao gồm thuế GTGT {formatDecimalInput(currentQuote.vat)}%).</p>
+                  <p>- Tổng giá trị nghiệm thu quyết toán: <strong>{moneyPlain(grandTotal)}</strong> đồng (Đã bao gồm thuế GTGT {formatDecimalInput(currentQuote.vat)}%).</p>
                   <p className="italic pl-2">(Bằng chữ: {numberToVietnameseWords(grandTotal)}).</p>
-                  <p>- Số tiền Bên A đã thanh toán tạm ứng: <strong>{money(currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100))}</strong> đồng.</p>
+                  <p>- Số tiền Bên A đã thanh toán tạm ứng: <strong>{moneyPlain(currentDocData.advanceAmount ?? 0)}</strong> đồng.</p>
                   <p className="text-emerald-950 font-bold">
-                    - Số tiền còn lại Bên A có trách nhiệm thanh toán cho Bên B: <strong>{money(currentDocData.remainingAmount ?? (grandTotal - Math.round((grandTotal * 30) / 100)))}</strong> đồng.
+                    - Số tiền còn lại Bên A có trách nhiệm thanh toán cho Bên B: <strong>{moneyPlain(currentDocData.remainingAmount ?? 0)}</strong> đồng.
                   </p>
-                  <p className="italic pl-2">(Bằng chữ: {numberToVietnameseWords(currentDocData.remainingAmount ?? (grandTotal - Math.round((grandTotal * 30) / 100)))}).</p>
+                  <p className="italic pl-2">(Bằng chữ: {numberToVietnameseWords(currentDocData.remainingAmount ?? 0)}).</p>
                 </div>
 
                 <div className="font-bold pt-2">Điều 3. Phương thức và thời hạn thanh toán số tiền còn lại</div>
                 <EditableA4Block
                   blockKey="article3"
-                  defaultText={`Bên A có trách nhiệm thanh toán dứt điểm số tiền còn lại là ${money(currentDocData.remainingAmount ?? (grandTotal - Math.round((grandTotal * 30) / 100)))} đồng bằng hình thức chuyển khoản vào tài khoản ngân hàng của Bên B trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký biên bản thanh lý này và nhận hóa đơn tài chính hợp lệ.`}
+                  defaultText={`Bên A có trách nhiệm thanh toán dứt điểm số tiền còn lại là ${moneyPlain(currentDocData.remainingAmount ?? 0)} đồng bằng hình thức chuyển khoản vào tài khoản ngân hàng của Bên B trong vòng ${currentDocData.paymentDays || '05'} ngày làm việc kể từ ngày ký biên bản thanh lý này và nhận hóa đơn tài chính hợp lệ.`}
                   isEditing={isInlineEditing}
                   onSave={handleCustomTextChange}
                   savedText={dossier.customTexts?.[`${activeType}_article3`]}
@@ -1738,13 +1818,13 @@ Kính đề nghị Quý Công ty xem xét và giải ngân thanh toán số ti�
                 />
 
                 <div className="pl-4 space-y-1 my-2">
-                  <p>1. Tổng giá trị nghiệm thu quyết toán hợp đồng: <strong>{money(grandTotal)}</strong> đồng.</p>
-                  <p>2. Số tiền Quý Công ty đã thanh toán tạm ứng đợt 1: <strong>{money(currentDocData.advanceAmount ?? Math.round((grandTotal * 30) / 100))}</strong> đồng.</p>
+                  <p>1. Tổng giá trị nghiệm thu quyết toán hợp đồng: <strong>{moneyPlain(grandTotal)}</strong> đồng.</p>
+                  <p>2. Số tiền Quý Công ty đã thanh toán tạm ứng đợt 1: <strong>{moneyPlain(currentDocData.advanceAmount ?? 0)}</strong> đồng.</p>
                   <p className="font-bold text-emerald-950 text-[14pt]">
-                    3. Số tiền đề nghị thanh toán đợt này: {money(currentDocData.remainingAmount ?? (grandTotal - Math.round((grandTotal * 30) / 100)))}
+                    3. Số tiền đề nghị thanh toán đợt này: {moneyPlain(currentDocData.remainingAmount ?? 0)} đồng.
                   </p>
                   <p className="italic pl-2 text-[12pt]">
-                    (Bằng chữ: {numberToVietnameseWords(currentDocData.remainingAmount ?? (grandTotal - Math.round((grandTotal * 30) / 100)))}).
+                    (Bằng chữ: {numberToVietnameseWords(currentDocData.remainingAmount ?? 0)}).
                   </p>
                 </div>
 
@@ -1781,7 +1861,7 @@ Kính mong Quý Công ty sớm xem xét và thanh toán đúng hạn. Trân tr�
                   <div className="font-bold uppercase text-[11pt]">KẾ TOÁN TRƯỞNG</div>
                   <div className="italic text-[10pt]">(Ký, họ tên)</div>
                   <div className="h-20" />
-                  <div className="font-bold text-[11.5pt]">{dossier.common.partyB.rep || '—'}</div>
+                  <div className="font-bold text-[11.5pt]">{currentDocData.accountantName || ''}</div>
                 </div>
 
                 <div>

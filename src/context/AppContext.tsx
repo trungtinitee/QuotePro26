@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   CompanyInfo,
   PriceItem,
@@ -236,8 +236,11 @@ interface AppContextValue {
   isPrintPreviewOpen: boolean;
   openPrintPreview: () => void;
   closePrintPreview: () => void;
+  printMode: 'quote' | 'dossier';
+  setPrintMode: (mode: 'quote' | 'dossier') => void;
   printQuote: () => void;
   directPrint: () => void;
+  printDossier: () => void;
   exportQuoteWord: () => Promise<void>;
   exportCurrentQuoteSync: () => void;
   exportQuotesBackup: () => void;
@@ -254,15 +257,170 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeTab, setActiveTab] = useState<TabType>('quote');
-  const [company, setCompany] = useState<CompanyInfo>(defaultCompany);
-  const [prices, setPrices] = useState<PriceItem[]>(defaultPrices);
-  const [savedQuotes, setSavedQuotes] = useState<Quote[]>([]);
-  const [currentQuote, setCurrentQuote] = useState<Quote>(() => createNewQuote([]));
+const STORAGE_BACKUP_KEY = STORAGE_KEY + '_backup';
+const STORAGE_CORRUPT_BACKUP_KEY = STORAGE_KEY + '_corrupt_backup';
 
-  const [persistedPricesSnapshot, setPersistedPricesSnapshot] = useState<PriceItem[]>(defaultPrices);
-  const [priceDraftDirty, setPriceDraftDirty] = useState<boolean>(false);
+interface InitialStorageState {
+  company: CompanyInfo;
+  prices: PriceItem[];
+  persistedPricesSnapshot: PriceItem[];
+  savedQuotes: Quote[];
+  currentQuote: Quote;
+  priceDraftDirty: boolean;
+  restoredDraft: boolean;
+  restoredFromBackup: boolean;
+  storageCorrupt: boolean;
+}
+
+function parseValidProfitFactor(value: unknown, fallback = 1.2): number {
+  if (value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0) {
+    return Number(value);
+  }
+  return fallback;
+}
+
+function parseValidCost(costValue: unknown, priceFallback: unknown): number {
+  if (
+    costValue !== undefined &&
+    costValue !== null &&
+    costValue !== '' &&
+    Number.isFinite(Number(costValue)) &&
+    Number(costValue) >= 0
+  ) {
+    return Number(costValue);
+  }
+  return Number(priceFallback) || 0;
+}
+
+function normalizeLoadedPrices(rawPrices: any[]): PriceItem[] {
+  return rawPrices.map((p: any) => {
+    const cost = parseValidCost(p.cost, p.price);
+    const profitFactor = parseValidProfitFactor(p.profitFactor, 1.2);
+    const hasValidPrice =
+      p.price !== undefined &&
+      p.price !== null &&
+      p.price !== '' &&
+      Number.isFinite(Number(p.price)) &&
+      Number(p.price) >= 0;
+    return {
+      ...p,
+      globalKey: p.globalKey || createGlobalKey(),
+      cost,
+      profitFactor,
+      price: hasValidPrice ? Number(p.price) : Math.round(cost * profitFactor),
+    };
+  });
+}
+
+function loadInitialStorageState(): InitialStorageState {
+  let company = defaultCompany;
+  let prices = defaultPrices;
+  let persistedPricesSnapshot = defaultPrices;
+  let savedQuotes: Quote[] = [];
+  let currentQuote = createNewQuote([]);
+  let priceDraftDirty = false;
+  let restoredDraft = false;
+  let restoredFromBackup = false;
+  let storageCorrupt = false;
+
+  try {
+    let raw = localStorage.getItem(STORAGE_KEY);
+    let parsed: any = null;
+
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch (parseErr) {
+        console.warn('QuotePro: Corrupted main storage JSON, attempting backup recovery', parseErr);
+        storageCorrupt = true;
+        try {
+          localStorage.setItem(STORAGE_CORRUPT_BACKUP_KEY, raw);
+        } catch {}
+      }
+    }
+
+    if (!parsed) {
+      const backupRaw = localStorage.getItem(STORAGE_BACKUP_KEY);
+      if (backupRaw) {
+        try {
+          parsed = JSON.parse(backupRaw);
+          if (parsed && typeof parsed === 'object') {
+            restoredFromBackup = true;
+            storageCorrupt = false;
+          }
+        } catch {}
+      }
+    }
+
+    if (parsed && typeof parsed === 'object') {
+      if (parsed.company && typeof parsed.company === 'object') {
+        company = { ...defaultCompany, ...parsed.company };
+      }
+      if (Array.isArray(parsed.prices) && parsed.prices.length > 0) {
+        const loadedPrices = normalizeLoadedPrices(parsed.prices);
+        prices = loadedPrices;
+        persistedPricesSnapshot = loadedPrices;
+      }
+      if (Array.isArray(parsed.quotes)) {
+        savedQuotes = parsed.quotes;
+      }
+      if (parsed.currentQuote && typeof parsed.currentQuote === 'object') {
+        currentQuote = {
+          ...createNewQuote(parsed.quotes || []),
+          ...parsed.currentQuote,
+          rows: Array.isArray(parsed.currentQuote.rows) ? parsed.currentQuote.rows : [],
+        };
+      }
+    }
+
+    // Check for unsaved price draft
+    const draftRaw = localStorage.getItem(PRICE_DRAFT_KEY);
+    if (draftRaw) {
+      try {
+        const draft = JSON.parse(draftRaw);
+        if (draft && Array.isArray(draft.prices)) {
+          prices = normalizeLoadedPrices(draft.prices);
+          priceDraftDirty = true;
+          restoredDraft = true;
+        }
+      } catch {}
+    }
+  } catch (e) {
+    console.warn('QuotePro: Error loading storage', e);
+  }
+
+  return {
+    company,
+    prices,
+    persistedPricesSnapshot,
+    savedQuotes,
+    currentQuote,
+    priceDraftDirty,
+    restoredDraft,
+    restoredFromBackup,
+    storageCorrupt,
+  };
+}
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialStateRef = useRef<InitialStorageState | null>(null);
+  if (!initialStateRef.current) {
+    initialStateRef.current = loadInitialStorageState();
+  }
+  const initial = initialStateRef.current;
+
+  const [activeTab, setActiveTab] = useState<TabType>('quote');
+  const [company, setCompany] = useState<CompanyInfo>(initial.company);
+  const [prices, setPrices] = useState<PriceItem[]>(initial.prices);
+  const [savedQuotes, setSavedQuotes] = useState<Quote[]>(initial.savedQuotes);
+  const [currentQuote, setCurrentQuote] = useState<Quote>(initial.currentQuote);
+
+  const [persistedPricesSnapshot, setPersistedPricesSnapshot] = useState<PriceItem[]>(
+    initial.persistedPricesSnapshot
+  );
+  const [priceDraftDirty, setPriceDraftDirty] = useState<boolean>(initial.priceDraftDirty);
+  const isFirstRenderRef = useRef<boolean>(true);
+  const storageCorruptRef = useRef<boolean>(initial.storageCorrupt);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [notice, setNotice] = useState<(NoticeOptions & { resolve: (val: any) => void }) | null>(null);
@@ -296,52 +454,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [notice]);
 
-  // Load database on mount
+  // Notify on mount if draft/backup was restored or storage had corruption
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.company && typeof parsed.company === 'object') {
-          setCompany({ ...defaultCompany, ...parsed.company });
-        }
-        if (Array.isArray(parsed.prices) && parsed.prices.length > 0) {
-          const loadedPrices = parsed.prices.map((p: any) => ({
-            ...p,
-            globalKey: p.globalKey || createGlobalKey(),
-            cost: Number(p.cost) || Number(p.price) || 0,
-            profitFactor: Number(p.profitFactor) || 1.2,
-            price: Number(p.price) || Math.round((Number(p.cost) || 0) * (Number(p.profitFactor) || 1.2)),
-          }));
-          setPrices(loadedPrices);
-          setPersistedPricesSnapshot(loadedPrices);
-        }
-        if (Array.isArray(parsed.quotes)) {
-          setSavedQuotes(parsed.quotes);
-        }
-        if (parsed.currentQuote && typeof parsed.currentQuote === 'object') {
-          setCurrentQuote({
-            ...createNewQuote(parsed.quotes || []),
-            ...parsed.currentQuote,
-            rows: Array.isArray(parsed.currentQuote.rows) ? parsed.currentQuote.rows : [],
-          });
-        }
-      }
-
-      // Check for price draft
-      const draftRaw = localStorage.getItem(PRICE_DRAFT_KEY);
-      if (draftRaw) {
-        const draft = JSON.parse(draftRaw);
-        if (draft && Array.isArray(draft.prices)) {
-          setPrices(draft.prices);
-          setPriceDraftDirty(true);
-          showToast('Đã khôi phục bản nháp bảng giá chưa lưu chính thức.', 'info');
-        }
-      }
-    } catch (e) {
-      console.warn('QuotePro: Error loading storage', e);
+    if (initial.restoredFromBackup) {
+      showToast('Đã tự động khôi phục dữ liệu từ bản sao lưu dự phòng.', 'info');
     }
-  }, [showToast]);
+    if (initial.restoredDraft) {
+      showToast('Đã khôi phục bản nháp bảng giá chưa lưu chính thức.', 'info');
+    }
+    if (initial.storageCorrupt) {
+      showToast('Dữ liệu cục bộ cũ bị lỗi định dạng và đã được sao lưu an toàn.', 'error');
+    }
+  }, [initial.restoredFromBackup, initial.restoredDraft, initial.storageCorrupt, showToast]);
 
   // Save to localStorage
   const saveToStorage = useCallback(
@@ -359,18 +483,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           currentQuote: curQ,
           updatedAt: new Date().toISOString(),
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        const serialized = JSON.stringify(payload);
+        try {
+          localStorage.setItem(STORAGE_KEY, serialized);
+        } catch {
+          // If quota is tight due to backup copy, remove backup and retry main save
+          localStorage.removeItem(STORAGE_BACKUP_KEY);
+          localStorage.setItem(STORAGE_KEY, serialized);
+        }
+        try {
+          localStorage.setItem(STORAGE_BACKUP_KEY, serialized);
+        } catch {}
+        storageCorruptRef.current = false;
         return true;
       } catch (e) {
         console.warn('QuotePro: Failed to save to localStorage', e);
+        showToast('Bộ nhớ trình duyệt đã đầy hoặc bị chặn lưu dữ liệu. Hãy xuất file sao lưu JSON.', 'error');
         return false;
       }
     },
-    [company, prices, persistedPricesSnapshot, savedQuotes, currentQuote]
+    [company, prices, persistedPricesSnapshot, savedQuotes, currentQuote, showToast]
   );
 
-  // Auto save draft of current quote
+  // Auto save draft of current quote & company (never overwrite on initial mount)
   useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      return;
+    }
+    if (storageCorruptRef.current) return;
     saveToStorage();
   }, [currentQuote, company, saveToStorage]);
 
@@ -533,8 +674,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (p.id !== id) return p;
           const updated = { ...p, ...patch };
           if ('cost' in patch || 'profitFactor' in patch) {
-            const cost = Number(updated.cost) || 0;
-            const factor = Number(updated.profitFactor) || 1.2;
+            const cost =
+              updated.cost !== undefined &&
+              updated.cost !== null &&
+              Number.isFinite(Number(updated.cost)) &&
+              Number(updated.cost) >= 0
+                ? Number(updated.cost)
+                : 0;
+            const factor =
+              updated.profitFactor !== undefined &&
+              updated.profitFactor !== null &&
+              Number.isFinite(Number(updated.profitFactor)) &&
+              Number(updated.profitFactor) >= 0
+                ? Number(updated.profitFactor)
+                : 1.2;
             updated.price = Math.round(cost * factor);
           }
           return updated;
@@ -747,8 +900,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!row || row.type !== 'item') return;
 
       const catalogItem = findCatalogPrice(row);
-      const cost = Number(values.cost) || 0;
-      const factor = Number(values.profitFactor) || 1.2;
+      const cost =
+        values.cost !== undefined &&
+        values.cost !== null &&
+        Number.isFinite(Number(values.cost)) &&
+        Number(values.cost) >= 0
+          ? Number(values.cost)
+          : 0;
+      const factor = parseValidProfitFactor(values.profitFactor, 1.2);
       const price = Math.round(cost * factor);
       const name = String(values.name || row.itemName || '').trim();
       const detail = String(values.detail || '');
@@ -1058,34 +1217,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const cat = findCatalogPrice(r);
       if (cat) return false;
 
-      const code = generateUniquePriceCode(prices, priceCodePrefixFromCode(r.code || 'CT'));
-      const newItem: PriceItem = {
-        id: uid(),
-        globalKey: r.globalKey || createGlobalKey(),
-        code,
-        name: r.itemName,
-        detail: r.name || '',
-        unit: r.unit || 'cái',
-        cost: Number(r.cost) || 0,
-        profitFactor: Number(r.profitFactor) || 1.25,
-        price: Number(r.price) || 0,
-        group: r.group || 'Chung',
-      };
+      const newId = uid();
+      const newGlobalKey = r.globalKey || createGlobalKey();
+      const prefix = priceCodePrefixFromCode(r.code || 'CT');
+      const costVal =
+        r.cost !== undefined && r.cost !== null && Number.isFinite(Number(r.cost)) && Number(r.cost) >= 0
+          ? Number(r.cost)
+          : 0;
+      const factorVal = parseValidProfitFactor(r.profitFactor, 1.25);
+      const priceVal = Number.isFinite(Number(r.price)) && Number(r.price) >= 0 ? Number(r.price) : 0;
 
-      const nextPrices = [newItem, ...prices];
-      markPriceDirty(nextPrices);
+      let generatedCode = '';
+      setPrices((prev) => {
+        const code = generateUniquePriceCode(prev, prefix);
+        generatedCode = code;
+        const newItem: PriceItem = {
+          id: newId,
+          globalKey: newGlobalKey,
+          code,
+          name: r.itemName || '',
+          detail: r.name || '',
+          unit: r.unit || 'cái',
+          cost: costVal,
+          profitFactor: factorVal,
+          price: priceVal,
+          group: r.group || 'Chung',
+        };
+        const nextPrices = [newItem, ...prev];
+        try {
+          localStorage.setItem(PRICE_DRAFT_KEY, JSON.stringify({ version: 1, prices: nextPrices }));
+        } catch {}
+        return nextPrices;
+      });
+      setPriceDraftDirty(true);
+
+      const finalCode = generatedCode || generateUniquePriceCode(prices, prefix);
       updateQuoteRow(rowId, {
-        priceId: newItem.id,
-        globalKey: newItem.globalKey,
-        code: newItem.code,
+        priceId: newId,
+        globalKey: newGlobalKey,
+        code: finalCode,
       });
 
       if (!silent) {
-        showToast(`Đã thêm "${newItem.name}" vào bảng giá nháp.`);
+        showToast(`Đã thêm "${r.itemName}" vào bảng giá nháp.`);
       }
       return true;
     },
-    [currentQuote.rows, findCatalogPrice, prices, markPriceDirty, updateQuoteRow, showToast]
+    [currentQuote.rows, findCatalogPrice, prices, updateQuoteRow, showToast]
   );
 
   const addAllMissingPricesFromQuote = useCallback(async () => {
@@ -1107,22 +1285,115 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     if (!ok) return;
 
-    let added = 0;
-    missing.forEach((r) => {
-      if (addMissingPriceFromQuoteRow(r.id, true)) added++;
-    });
-    showToast(`Đã thêm ${added} hạng mục vào bảng giá nháp. Nhớ bấm "Lưu cập nhật giá" để lưu chính thức.`);
-  }, [currentQuote.rows, findCatalogPrice, showNotice, addMissingPriceFromQuoteRow, showToast]);
+    const workingPrices: PriceItem[] = [...prices];
+    const createdByRowId = new Map<string, PriceItem>();
+    const newItems: PriceItem[] = [];
+
+    for (const r of missing) {
+      const code = generateUniquePriceCode(workingPrices, priceCodePrefixFromCode(r.code || 'CT'));
+      const costVal =
+        r.cost !== undefined && r.cost !== null && Number.isFinite(Number(r.cost)) && Number(r.cost) >= 0
+          ? Number(r.cost)
+          : 0;
+      const factorVal = parseValidProfitFactor(r.profitFactor, 1.25);
+      const priceVal = Number.isFinite(Number(r.price)) && Number(r.price) >= 0 ? Number(r.price) : 0;
+
+      const newItem: PriceItem = {
+        id: uid(),
+        globalKey: r.globalKey || createGlobalKey(),
+        code,
+        name: r.itemName || '',
+        detail: r.name || '',
+        unit: r.unit || 'cái',
+        cost: costVal,
+        profitFactor: factorVal,
+        price: priceVal,
+        group: r.group || 'Chung',
+      };
+      workingPrices.push(newItem);
+      newItems.push(newItem);
+      createdByRowId.set(r.id, newItem);
+    }
+
+    if (newItems.length > 0) {
+      setPrices((prev) => {
+        const nextPrices = [...newItems, ...prev];
+        try {
+          localStorage.setItem(PRICE_DRAFT_KEY, JSON.stringify({ version: 1, prices: nextPrices }));
+        } catch {}
+        return nextPrices;
+      });
+      setPriceDraftDirty(true);
+
+      setCurrentQuote((prev) => ({
+        ...prev,
+        rows: prev.rows.map((row) => {
+          const created = createdByRowId.get(row.id);
+          if (!created) return row;
+          return {
+            ...row,
+            priceId: created.id,
+            globalKey: created.globalKey,
+            code: created.code,
+          };
+        }),
+      }));
+    }
+
+    showToast(`Đã thêm ${newItems.length} hạng mục vào bảng giá nháp. Nhớ bấm "Lưu cập nhật giá" để lưu chính thức.`);
+  }, [currentQuote.rows, findCatalogPrice, prices, showNotice, showToast]);
 
   // Export & Print actions
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
-  const openPrintPreview = useCallback(() => setIsPrintPreviewOpen(true), []);
+  const [printMode, setPrintMode] = useState<'quote' | 'dossier'>('quote');
+
+  // Keep body data-print-mode synchronized with active tab / modal for Ctrl+P and window.print()
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (isPrintPreviewOpen) {
+      setPrintMode('quote');
+      document.body.dataset.printMode = 'quote';
+    } else if (activeTab === 'dossier') {
+      setPrintMode('dossier');
+      document.body.dataset.printMode = 'dossier';
+    } else {
+      setPrintMode('quote');
+      document.body.dataset.printMode = 'quote';
+    }
+  }, [activeTab, isPrintPreviewOpen]);
+
+  const openPrintPreview = useCallback(() => {
+    setPrintMode('quote');
+    if (typeof document !== 'undefined') {
+      document.body.dataset.printMode = 'quote';
+    }
+    setIsPrintPreviewOpen(true);
+  }, []);
   const closePrintPreview = useCallback(() => setIsPrintPreviewOpen(false), []);
   const printQuote = useCallback(() => {
+    setPrintMode('quote');
+    if (typeof document !== 'undefined') {
+      document.body.dataset.printMode = 'quote';
+    }
     setIsPrintPreviewOpen(true);
   }, []);
   const directPrint = useCallback(() => {
-    window.print();
+    setPrintMode('quote');
+    if (typeof document !== 'undefined') {
+      document.body.dataset.printMode = 'quote';
+    }
+    requestAnimationFrame(() => {
+      window.print();
+    });
+  }, []);
+  const printDossier = useCallback(() => {
+    setPrintMode('dossier');
+    if (typeof document !== 'undefined') {
+      document.body.dataset.printMode = 'dossier';
+    }
+    requestAnimationFrame(() => {
+      window.print();
+    });
   }, []);
 
   const exportQuoteWord = useCallback(async () => {
@@ -1149,17 +1420,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const exportQuotesBackup = useCallback(() => {
     const payload = {
-      type: 'QuotePro-Quotes',
-      version: 4,
+      type: 'QuotePro-FullBackup',
+      version: 5,
       mode: 'full',
       exportedAt: new Date().toISOString(),
       company,
+      prices,
       quotes: savedQuotes,
       currentQuote,
     };
     downloadJsonFile(payload, `quotepro-sao-luu-toan-bo-${today()}.json`);
-    showToast('Đã xuất file sao lưu toàn bộ dữ liệu báo giá.');
-  }, [company, savedQuotes, currentQuote, showToast]);
+    showToast('Đã xuất file sao lưu toàn bộ dữ liệu (Công ty, Bảng giá & Báo giá).');
+  }, [company, prices, savedQuotes, currentQuote, showToast]);
 
   const importQuotesJson = useCallback(
     async (file: File) => {
@@ -1173,14 +1445,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return;
         }
 
-        if (Array.isArray(data.quotes) || Array.isArray(data)) {
-          const list = Array.isArray(data.quotes) ? data.quotes : data;
+        if (
+          data.type === 'QuotePro-FullBackup' ||
+          Array.isArray(data.quotes) ||
+          Array.isArray(data)
+        ) {
+          const list: Quote[] = Array.isArray(data.quotes)
+            ? data.quotes
+            : Array.isArray(data)
+              ? data
+              : savedQuotes;
+          const nextCompany: CompanyInfo | undefined = data.company || undefined;
+          const nextCurrentQuote: Quote | undefined =
+            data.currentQuote || (list.length > 0 ? list[0] : undefined);
+
+          let restoredPrices: PriceItem[] | undefined;
+          if (Array.isArray(data.prices)) {
+            const existingCodePool: { code?: string }[] = data.prices
+              .filter((item: any) => item && typeof item.code === 'string' && item.code.trim())
+              .map((item: any) => ({ code: item.code.trim() }));
+
+            restoredPrices = normalizeLoadedPrices(
+              data.prices.map((p: any) => {
+                const rawCode = typeof p?.code === 'string' ? p.code.trim() : '';
+                const code = rawCode || generateUniquePriceCode(existingCodePool, 'CT');
+                if (!rawCode) existingCodePool.push({ code });
+                return {
+                  ...p,
+                  id: p?.id || uid(),
+                  code,
+                };
+              })
+            );
+            setPrices(restoredPrices);
+            setPersistedPricesSnapshot(restoredPrices);
+            setPriceDraftDirty(false);
+            try {
+              localStorage.removeItem(PRICE_DRAFT_KEY);
+            } catch {}
+          }
+
           setSavedQuotes(list);
-          if (data.company) setCompany(data.company);
-          if (data.currentQuote) setCurrentQuote(data.currentQuote);
-          else if (list.length > 0) setCurrentQuote(list[0]);
-          saveToStorage({ newQuotes: list, newCompany: data.company, newCurrentQuote: data.currentQuote });
-          showToast(`Đã khôi phục thành công ${list.length} báo giá.`);
+          if (nextCompany) setCompany(nextCompany);
+          if (nextCurrentQuote) setCurrentQuote(nextCurrentQuote);
+
+          saveToStorage({
+            newQuotes: list,
+            newCompany: nextCompany,
+            newCurrentQuote: nextCurrentQuote,
+            newPrices: restoredPrices,
+            includeDraft: !!restoredPrices,
+          });
+
+          if (restoredPrices) {
+            showToast(
+              `Đã khôi phục toàn bộ dữ liệu: ${list.length} báo giá và ${restoredPrices.length} hạng mục đơn giá.`
+            );
+          } else {
+            showToast(`Đã khôi phục thành công ${list.length} báo giá.`);
+          }
           return;
         }
 
@@ -1199,7 +1522,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
     },
-    [saveToStorage, showNotice, showToast]
+    [savedQuotes, saveToStorage, showNotice, showToast]
   );
 
   const exportPricesJson = useCallback(() => {
@@ -1221,18 +1544,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const list = Array.isArray(data.prices) ? data.prices : Array.isArray(data) ? data : null;
         if (!list) throw new Error('Không tìm thấy danh sách đơn giá hợp lệ trong file.');
 
-        const imported = list.map((p: any) => ({
-          id: p.id || uid(),
-          globalKey: p.globalKey || createGlobalKey(),
-          code: p.code || generateUniquePriceCode([], 'CT'),
-          name: p.name || 'Hạng mục',
-          detail: p.detail || '',
-          unit: p.unit || 'cái',
-          cost: Number(p.cost) || Number(p.price) || 0,
-          profitFactor: Number(p.profitFactor) || 1.25,
-          price: Number(p.price) || Math.round((Number(p.cost) || 0) * (Number(p.profitFactor) || 1.25)),
-          group: p.group || 'Chung',
-        }));
+        const existingCodePool: { code?: string }[] = list
+          .filter((item: any) => item && typeof item.code === 'string' && item.code.trim())
+          .map((item: any) => ({ code: item.code.trim() }));
+
+        const imported: PriceItem[] = [];
+        for (const p of list) {
+          const rawCode = typeof p?.code === 'string' ? p.code.trim() : '';
+          const code = rawCode || generateUniquePriceCode(existingCodePool, 'CT');
+          if (!rawCode) {
+            existingCodePool.push({ code });
+          }
+
+          const cost = parseValidCost(p?.cost, p?.price);
+          const profitFactor = parseValidProfitFactor(p?.profitFactor, 1.25);
+          const hasValidPrice =
+            p?.price !== undefined &&
+            p?.price !== null &&
+            p?.price !== '' &&
+            Number.isFinite(Number(p.price)) &&
+            Number(p.price) >= 0;
+
+          imported.push({
+            id: p?.id || uid(),
+            globalKey: p?.globalKey || createGlobalKey(),
+            code,
+            name: p?.name || 'Hạng mục',
+            detail: p?.detail || '',
+            unit: p?.unit || 'cái',
+            cost,
+            profitFactor,
+            price: hasValidPrice ? Number(p.price) : Math.round(cost * profitFactor),
+            group: p?.group || 'Chung',
+          });
+        }
 
         setPrices(imported);
         setPersistedPricesSnapshot(imported);
@@ -1301,8 +1646,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isPrintPreviewOpen,
       openPrintPreview,
       closePrintPreview,
+      printMode,
+      setPrintMode,
       printQuote,
       directPrint,
+      printDossier,
       exportQuoteWord,
       exportCurrentQuoteSync,
       exportQuotesBackup,
@@ -1362,8 +1710,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isPrintPreviewOpen,
       openPrintPreview,
       closePrintPreview,
+      printMode,
       printQuote,
       directPrint,
+      printDossier,
       exportQuoteWord,
       exportCurrentQuoteSync,
       exportQuotesBackup,

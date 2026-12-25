@@ -216,9 +216,10 @@ export const Header: React.FC = () => {
                     exportQuotesBackup();
                   }}
                   className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
+                  title="Xuất 1 file JSON duy nhất chứa Công ty, Danh mục giá và toàn bộ Báo giá"
                 >
-                  <FileDown className="w-4 h-4 text-slate-600" />
-                  <span>Sao lưu toàn bộ báo giá (JSON)</span>
+                  <FileDown className="w-4 h-4 text-emerald-700" />
+                  <span>Sao lưu toàn bộ dữ liệu (JSON)</span>
                 </button>
 
                 <button
@@ -228,9 +229,10 @@ export const Header: React.FC = () => {
                     quoteFileInputRef.current?.click();
                   }}
                   className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
+                  title="Khôi phục từ file Sao lưu toàn bộ hoặc nhập file báo giá JSON"
                 >
                   <FileUp className="w-4 h-4 text-slate-600" />
-                  <span>Nhập file báo giá (JSON)</span>
+                  <span>Khôi phục dữ liệu / Báo giá (JSON)</span>
                 </button>
 
                 <div className="my-1.5 border-t border-slate-100" />

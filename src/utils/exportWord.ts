@@ -59,9 +59,13 @@ interface ParaOptions {
 function wordPara(parts: (string | { text: string; [key: string]: any })[] | string, opt: ParaOptions = {}): string {
   const pPr: string[] = [];
   if (opt.align) pPr.push(`<w:jc w:val="${opt.align}"/>`);
-  if (opt.spaceBefore !== undefined) pPr.push(`<w:spacing w:before="${opt.spaceBefore}"/>`);
-  if (opt.spaceAfter !== undefined) pPr.push(`<w:spacing w:after="${opt.spaceAfter}"/>`);
-  if (opt.line !== undefined) pPr.push(`<w:spacing w:line="${opt.line}" w:lineRule="auto"/>`);
+  const spacingAttrs: string[] = [];
+  if (opt.spaceBefore !== undefined) spacingAttrs.push(`w:before="${opt.spaceBefore}"`);
+  if (opt.spaceAfter !== undefined) spacingAttrs.push(`w:after="${opt.spaceAfter}"`);
+  if (opt.line !== undefined) spacingAttrs.push(`w:line="${opt.line}" w:lineRule="auto"`);
+  if (spacingAttrs.length > 0) {
+    pPr.push(`<w:spacing ${spacingAttrs.join(' ')}/>`);
+  }
   if (opt.keepNext) pPr.push('<w:keepNext/>');
   if (opt.borderBottom) {
     const li = opt.borderLeftIndent ?? 0;

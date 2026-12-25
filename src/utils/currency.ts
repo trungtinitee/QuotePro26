@@ -9,8 +9,8 @@ export function money(n: number | string | undefined | null): string {
 }
 
 export function moneyPlain(n: number | string | undefined | null): string {
-  const num = Number(n) || 0;
-  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(num);
+  const num = Math.round(Number(n) || 0);
+  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(num);
 }
 
 export function formatMoneyInput(n: number | string | undefined | null): string {

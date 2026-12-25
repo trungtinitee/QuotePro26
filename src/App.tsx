@@ -22,7 +22,7 @@ import {
 import { TabType } from './types';
 
 const MainLayout: React.FC = () => {
-  const { activeTab, setActiveTab } = useApp();
+  const { activeTab, setActiveTab, isPrintPreviewOpen, printMode } = useApp();
 
   const mobileNavItems: { id: TabType; label: string; icon: React.ReactNode }[] = [
     { id: 'quote', label: 'Báo giá', icon: <FileText className="w-5 h-5" /> },
@@ -30,6 +30,8 @@ const MainLayout: React.FC = () => {
     { id: 'price', label: 'Đơn giá', icon: <Coins className="w-5 h-5" /> },
     { id: 'dossier', label: 'Hồ sơ', icon: <FolderArchive className="w-5 h-5" /> },
   ];
+
+  const shouldMountQuotePrint = activeTab !== 'dossier' || isPrintPreviewOpen || printMode === 'quote';
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
@@ -42,13 +44,17 @@ const MainLayout: React.FC = () => {
         {activeTab === 'analysis' && <div className="print:hidden"><AnalysisTab /></div>}
         {activeTab === 'price' && <div className="print:hidden"><PriceCatalogTab /></div>}
         {activeTab === 'dossier' && (
-          <div className="print:block print:w-full print:m-0 print:p-0">
+          <div className={printMode === 'quote' ? 'print:hidden' : 'print:block print:w-full print:m-0 print:p-0'}>
             <DossierTab />
           </div>
         )}
 
-        {/* Dedicated Print / PDF Layout for Quote Tab */}
-        {activeTab !== 'dossier' && <PrintQuoteView />}
+        {/* Dedicated Print / PDF Layout for Quote (always mounted when previewing or printing quote) */}
+        {shouldMountQuotePrint && (
+          <div className={printMode === 'dossier' ? 'print:hidden' : ''}>
+            <PrintQuoteView />
+          </div>
+        )}
       </main>
 
       {/* Desktop Footer */}

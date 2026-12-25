@@ -7,6 +7,7 @@ export const PrintPreviewModal: React.FC = () => {
   const {
     isPrintPreviewOpen,
     closePrintPreview,
+    directPrint,
     exportQuoteWord,
     currentQuote,
   } = useApp();
@@ -22,7 +23,7 @@ export const PrintPreviewModal: React.FC = () => {
   if (!isPrintPreviewOpen) return null;
 
   const handlePrint = () => {
-    window.print();
+    directPrint();
   };
 
   const handleZoomIn = () => setZoom((prev) => Math.min(150, prev + 15));

@@ -36,6 +36,15 @@ textarea.auto-grow,
     print-color-adjust: exact !important;
   }
 
+  /* Isolate Quote vs Dossier print modes strictly */
+  body[data-print-mode="quote"] #dossier-print-root {
+    display: none !important;
+  }
+
+  body[data-print-mode="dossier"] #print-root {
+    display: none !important;
+  }
+
   /* Natural pagination without clipping */
   #dossier-print-root {
     display: block !important;

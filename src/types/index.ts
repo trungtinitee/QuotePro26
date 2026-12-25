@@ -111,7 +111,10 @@ export interface DossierDocData {
   amountWords?: string;
   advanceRate?: number;
   advanceAmount?: number;
+  advanceAmountManual?: boolean;
   remainingAmount?: number;
+  remainingAmountManual?: boolean;
+  accountantName?: string;
   invoiceNo?: string;
   invoiceDate?: string;
   handoverTime?: string;

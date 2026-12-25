@@ -3,10 +3,19 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
+  const isBuild = command === 'build';
+  if (isBuild) {
+    process.env.NODE_ENV = 'production';
+  }
+
   return {
+    base: './',
     plugins: [react(), tailwindcss()],
-	base: '/QuotePro26/',
+    build: {
+      sourcemap: false,
+      target: 'es2020',
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname || '.', '.'),
