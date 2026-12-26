@@ -1,5 +1,6 @@
 import React, { useRef, useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { AutoResizeTextarea } from '../common/AutoResizeTextarea';
 import { DecimalInput } from '../common/DecimalInput';
 import {
@@ -15,27 +16,23 @@ import {
   ChevronDown,
   ChevronUp,
   History,
-  Percent,
   Copy,
-  FolderOpen,
-  ArrowUpDown,
   Table,
   LayoutGrid,
   ArrowUp,
   ArrowDown,
+  Save,
+  Pencil,
+  CornerDownLeft,
 } from 'lucide-react';
 import {
   money,
-  moneyPlain,
   formatMoneyInput,
   parseMoneyInput,
   formatDecimalInput,
-  parseDecimalInput,
   numberToVietnameseWords,
   formatMoneyLive,
-  normalizeCommaDecimal,
 } from '../../utils/currency';
-import { QuoteRow } from '../../types';
 import { formatDetailMultiline } from '../../utils/specFormat';
 
 export const QuoteTab: React.FC = () => {
@@ -56,6 +53,7 @@ export const QuoteTab: React.FC = () => {
     deleteSavedQuote,
     duplicateSavedQuote,
     newQuote,
+    saveQuote,
     openPricePicker,
     openQuickEdit,
     syncAllQuoteItemsFromCatalog,
@@ -66,8 +64,12 @@ export const QuoteTab: React.FC = () => {
     showToast,
   } = useApp();
 
-  const [companyExpanded, setCompanyExpanded] = useState(false);
+  // Collapsed by default into a compact summary bar when company info already exists
+  const [companyExpanded, setCompanyExpanded] = useState<boolean>(() => !company.name?.trim());
   const logoInputRef = useRef<HTMLInputElement>(null);
+
+  // Auto-switch between Table (>= 768px) and Cards (< 768px) on resize/rotate with manual override
+  const [rowViewMode, setRowViewMode] = useResponsiveViewMode();
 
   // Logo upload handler with canvas resize/compression (max 320px) to prevent localStorage overflow
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -151,6 +153,11 @@ export const QuoteTab: React.FC = () => {
   const vatAmount = (taxableAmount * (Number(currentQuote.vat) || 0)) / 100;
   const grandTotal = taxableAmount + vatAmount;
 
+  const itemCount = useMemo(
+    () => (currentQuote.rows || []).filter((r) => r.type === 'item').length,
+    [currentQuote.rows]
+  );
+
   // Subtotal for a group row
   const getSubtotalForRow = (rowId: string) => {
     const rows = currentQuote.rows || [];
@@ -201,58 +208,64 @@ export const QuoteTab: React.FC = () => {
     reorderQuoteRows(newRows);
   };
 
-  // Row display mode: 'cards' (touch-first card list) or 'table' (dense grid)
-  const [rowViewMode, setRowViewMode] = useState<'table' | 'cards'>(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      return 'cards';
-    }
-    return 'table';
-  });
-
   let itemCounter = 0;
 
   return (
-    <div className="space-y-6">
-      {/* 1. Company Information Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden transition-all duration-200">
-        <button
-          type="button"
-          onClick={() => setCompanyExpanded(!companyExpanded)}
-          className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50/70 transition"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-              <Building2 className="w-4 h-4 text-emerald-700" />
-            </div>
-            <div>
-              <h2 className="font-bold text-sm sm:text-base text-slate-800 flex items-center gap-2">
-                Thông tin công ty (Đơn vị báo giá)
-                {company.name && (
-                  <span className="text-xs font-normal text-slate-500 hidden sm:inline">
-                    · {company.name}
+    <div className="space-y-4 sm:space-y-5">
+      {/* 1. Compact Collapsible Company Information Bar */}
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {company.logo ? (
+              <img
+                src={company.logo}
+                alt="Logo công ty"
+                className="w-9 h-9 object-contain rounded-lg border border-slate-200 bg-white p-0.5 shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200/70 text-[#0B5D45] flex items-center justify-center shrink-0">
+                <Building2 className="w-4.5 h-4.5" />
+              </div>
+            )}
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-xs sm:text-sm text-slate-900 truncate max-w-[220px] sm:max-w-md">
+                  {company.name?.trim() || 'Chưa thiết lập tên đơn vị báo giá'}
+                </span>
+                {company.tax?.trim() && (
+                  <span className="text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md tabular-nums whitespace-nowrap">
+                    MST: {company.tax}
                   </span>
                 )}
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Hiển thị trên phần đầu của báo giá và các mẫu biên bản hợp đồng
+              </div>
+              <p className="text-[11px] text-slate-500 truncate hidden sm:block">
+                {[company.address, company.phone].filter(Boolean).join(' · ') ||
+                  'Thông tin đơn vị phát hành hiển thị trên báo giá & hồ sơ kinh tế'}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+
+          <button
+            type="button"
+            onClick={() => setCompanyExpanded((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition shrink-0 whitespace-nowrap"
+          >
+            <Pencil className="w-3.5 h-3.5 text-[#0B5D45]" />
             <span>{companyExpanded ? 'Thu gọn' : 'Chỉnh sửa'}</span>
             {companyExpanded ? (
-              <ChevronUp className="w-4 h-4" />
+              <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
             ) : (
-              <ChevronDown className="w-4 h-4" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             )}
-          </div>
-        </button>
+          </button>
+        </div>
 
         {companyExpanded && (
-          <div className="p-5 border-t border-slate-100 bg-slate-50/40 space-y-4 animate-in slide-in-from-top-2 duration-150">
+          <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/50 space-y-4 animate-in fade-in duration-150">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="sm:col-span-2 lg:col-span-3">
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Tên công ty
                 </label>
                 <input
@@ -260,12 +273,12 @@ export const QuoteTab: React.FC = () => {
                   value={company.name}
                   onChange={(e) => updateCompany({ name: e.target.value })}
                   placeholder="CÔNG TY TNHH..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-semibold text-slate-800 min-h-[40px]"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none font-semibold text-slate-800 min-h-[40px] transition"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Mã số thuế (MST)
                 </label>
                 <input
@@ -273,12 +286,12 @@ export const QuoteTab: React.FC = () => {
                   value={company.tax}
                   onChange={(e) => updateCompany({ tax: e.target.value })}
                   placeholder="0123456789"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono min-h-[40px]"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none tabular-nums min-h-[40px] transition"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Địa chỉ trụ sở
                 </label>
                 <input
@@ -286,12 +299,12 @@ export const QuoteTab: React.FC = () => {
                   value={company.address}
                   onChange={(e) => updateCompany({ address: e.target.value })}
                   placeholder="Địa chỉ công ty..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Số điện thoại
                 </label>
                 <input
@@ -299,12 +312,12 @@ export const QuoteTab: React.FC = () => {
                   value={company.phone}
                   onChange={(e) => updateCompany({ phone: e.target.value })}
                   placeholder="0912..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none tabular-nums min-h-[40px] transition"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Email liên hệ
                 </label>
                 <input
@@ -312,12 +325,12 @@ export const QuoteTab: React.FC = () => {
                   value={company.email}
                   onChange={(e) => updateCompany({ email: e.target.value })}
                   placeholder="contact@..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Thông tin tài khoản ngân hàng
                 </label>
                 <input
@@ -325,12 +338,12 @@ export const QuoteTab: React.FC = () => {
                   value={company.bank}
                   onChange={(e) => updateCompany({ bank: e.target.value })}
                   placeholder="Tên ngân hàng, số TK, chủ TK..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Website
                 </label>
                 <input
@@ -338,13 +351,13 @@ export const QuoteTab: React.FC = () => {
                   value={company.website}
                   onChange={(e) => updateCompany({ website: e.target.value })}
                   placeholder="www.congty.com"
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
                 />
               </div>
 
               {/* Logo Upload Section */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
                   Logo công ty
                 </label>
                 <div className="flex items-center gap-2">
@@ -358,7 +371,7 @@ export const QuoteTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => updateCompany({ logo: '' })}
-                        className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white rounded-full p-0.5 shadow hover:bg-rose-600 transition"
+                        className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white rounded-full p-1 shadow hover:bg-rose-600 transition"
                         title="Xóa logo"
                       >
                         <Trash2 className="w-2.5 h-2.5" />
@@ -369,7 +382,7 @@ export const QuoteTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => logoInputRef.current?.click()}
-                    className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-700 transition"
+                    className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg text-xs font-semibold text-slate-700 transition"
                   >
                     <Image className="w-3.5 h-3.5 text-slate-500" />
                     <span>{company.logo ? 'Thay logo' : 'Tải logo lên'}</span>
@@ -388,19 +401,19 @@ export const QuoteTab: React.FC = () => {
         )}
       </div>
 
-      {/* 2. Quote General Details Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+      {/* 2. Quote General Details & Customer Card */}
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200/70 text-[#0B5D45] flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="font-bold text-sm sm:text-base text-slate-800">
+              <h2 className="font-bold text-sm sm:text-base text-slate-900">
                 Thông tin báo giá &amp; Khách hàng
               </h2>
               <p className="text-[11px] text-slate-500">
-                Số báo giá, khách hàng, dự án và các điều khoản tính thuế
+                Số báo giá, dự án, thông tin đối tác và điều kiện thuế / chiết khấu
               </p>
             </div>
           </div>
@@ -408,7 +421,7 @@ export const QuoteTab: React.FC = () => {
           <button
             type="button"
             onClick={newQuote}
-            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1"
+            className="min-h-[40px] text-xs font-semibold text-[#0B5D45] hover:bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Tạo mới</span>
@@ -417,19 +430,19 @@ export const QuoteTab: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Số báo giá
             </label>
             <input
               type="text"
               value={currentQuote.no}
               onChange={(e) => updateCurrentQuote({ no: e.target.value })}
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-bold text-slate-800 font-mono min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none font-bold text-slate-900 tabular-nums min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Tên dự án / Công trình
             </label>
             <input
@@ -437,24 +450,24 @@ export const QuoteTab: React.FC = () => {
               value={currentQuote.project}
               onChange={(e) => updateCurrentQuote({ project: e.target.value })}
               placeholder="VD: Cung cấp & lắp đặt hệ thống..."
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Ngày báo giá
             </label>
             <input
               type="date"
               value={currentQuote.date}
               onChange={(e) => updateCurrentQuote({ date: e.target.value })}
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none tabular-nums min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Thời hạn báo giá
             </label>
             <input
@@ -462,12 +475,12 @@ export const QuoteTab: React.FC = () => {
               value={currentQuote.validity}
               onChange={(e) => updateCurrentQuote({ validity: e.target.value })}
               placeholder="30 ngày..."
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Người lập báo giá
             </label>
             <input
@@ -475,12 +488,12 @@ export const QuoteTab: React.FC = () => {
               value={currentQuote.creator}
               onChange={(e) => updateCurrentQuote({ creator: e.target.value })}
               placeholder="Họ tên người lập..."
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-medium min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none font-medium min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Người nhận / Khách hàng
             </label>
             <input
@@ -488,12 +501,12 @@ export const QuoteTab: React.FC = () => {
               value={currentQuote.customer}
               onChange={(e) => updateCurrentQuote({ customer: e.target.value })}
               placeholder="Ông / Bà..."
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Đơn vị / Công ty khách hàng
             </label>
             <input
@@ -501,12 +514,12 @@ export const QuoteTab: React.FC = () => {
               value={currentQuote.company}
               onChange={(e) => updateCurrentQuote({ company: e.target.value })}
               placeholder="Tên doanh nghiệp đối tác..."
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-semibold text-slate-800 min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none font-semibold text-slate-900 min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Số điện thoại khách hàng
             </label>
             <input
@@ -514,12 +527,12 @@ export const QuoteTab: React.FC = () => {
               value={currentQuote.phone}
               onChange={(e) => updateCurrentQuote({ phone: e.target.value })}
               placeholder="09..."
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none tabular-nums min-h-[40px] transition"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Địa chỉ khách hàng / Công trình
             </label>
             <input
@@ -527,22 +540,22 @@ export const QuoteTab: React.FC = () => {
               value={currentQuote.address}
               onChange={(e) => updateCurrentQuote({ address: e.target.value })}
               placeholder="Địa chỉ nhận hàng hoặc thi công..."
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none min-h-[40px]"
+              className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none min-h-[40px] transition"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Thuế VAT (%)
             </label>
             <div className="relative">
               <DecimalInput
                 value={currentQuote.vat}
                 onChange={(val) => updateCurrentQuote({ vat: val })}
-                className="w-full px-3 py-2 pr-7 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono text-right font-medium min-h-[40px]"
+                className="w-full px-3 py-2 pr-7 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none tabular-nums text-right font-semibold min-h-[40px] transition"
                 placeholder="10"
               />
-              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">
+              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-semibold">
                 %
               </span>
             </div>
@@ -550,7 +563,7 @@ export const QuoteTab: React.FC = () => {
 
           {/* Discount Settings */}
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
               Giảm giá / Chiết khấu
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -563,7 +576,7 @@ export const QuoteTab: React.FC = () => {
                   }
                   className="sr-only peer"
                 />
-                <div className="relative w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                <div className="relative w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0B5D45]"></div>
                 <span className="ms-2 text-xs text-slate-700 font-medium">Áp dụng</span>
               </label>
 
@@ -576,10 +589,10 @@ export const QuoteTab: React.FC = () => {
                         discountType: e.target.value as 'percent' | 'amount',
                       })
                     }
-                    className="px-2 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium min-h-[40px]"
+                    className="px-2 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none font-semibold text-slate-700 min-h-[40px]"
                   >
                     <option value="percent">%</option>
-                    <option value="amount">Số tiền</option>
+                    <option value="amount">VNĐ</option>
                   </select>
 
                   {currentQuote.discountType === 'percent' ? (
@@ -587,7 +600,7 @@ export const QuoteTab: React.FC = () => {
                       value={currentQuote.discountValue}
                       onChange={(val) => updateCurrentQuote({ discountValue: val })}
                       placeholder="0"
-                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono text-right min-h-[40px]"
+                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] outline-none tabular-nums text-right font-semibold min-h-[40px]"
                     />
                   ) : (
                     <input
@@ -599,7 +612,7 @@ export const QuoteTab: React.FC = () => {
                         updateCurrentQuote({ discountValue: parseMoneyInput(e.target.value) })
                       }
                       placeholder="0"
-                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none font-mono text-right min-h-[40px]"
+                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] outline-none tabular-nums text-right font-semibold min-h-[40px]"
                     />
                   )}
                 </div>
@@ -610,46 +623,46 @@ export const QuoteTab: React.FC = () => {
       </div>
 
       {/* 3. Quotation Items Table / Cards */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
         {/* Table Toolbar */}
-        <div className="p-3.5 sm:p-4 border-b border-slate-100 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="p-3.5 sm:p-4 border-b border-slate-200/80 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Primary Action Buttons */}
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <button
               type="button"
               onClick={addQuoteRow}
-              className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition"
+              className="inline-flex items-center gap-1.5 bg-[#0B5D45] hover:bg-[#094a37] active:scale-[0.98] text-white min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold shadow-xs transition whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>+ Hạng mục</span>
+              <span>Thêm hạng mục</span>
             </button>
 
             <button
               type="button"
               onClick={addQuoteHeading}
-              className="inline-flex items-center gap-1 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 transition"
+              className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-700 min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 transition whitespace-nowrap"
               title="Thêm phân mục chính A, B, C..."
             >
-              <FolderPlus className="w-3.5 h-3.5 text-slate-500" />
+              <FolderPlus className="w-3.5 h-3.5 text-[#0B5D45]" />
               <span>Đề mục A/B/C</span>
             </button>
 
             <button
               type="button"
               onClick={addQuoteSubheading}
-              className="inline-flex items-center gap-1 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 transition"
+              className="inline-flex items-center gap-1 bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-700 min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 transition whitespace-nowrap"
               title="Thêm tiêu đề phụ in nghiêng"
             >
-              <span>+ Tiêu đề phụ</span>
+              <span>Tiêu đề phụ</span>
             </button>
 
             <button
               type="button"
               onClick={addQuoteGroupTotal}
-              className="inline-flex items-center gap-1 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 transition"
+              className="inline-flex items-center gap-1 bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-700 min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 transition whitespace-nowrap"
               title="Thêm dòng tính tổng cho nhóm trước đó"
             >
-              <span>+ Tổng nhóm</span>
+              <span>Tổng nhóm</span>
             </button>
           </div>
 
@@ -659,45 +672,45 @@ export const QuoteTab: React.FC = () => {
               <button
                 type="button"
                 onClick={syncAllQuoteItemsFromCatalog}
-                className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 transition whitespace-nowrap"
                 title="Đồng bộ lại tên, mô tả và ĐVT của tất cả hạng mục theo danh mục giá"
               >
-                <RefreshCw className="w-3 h-3 text-emerald-700" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#0B5D45]" />
                 <span className="hidden sm:inline">Đồng bộ</span>
               </button>
 
               <button
                 type="button"
                 onClick={updatePricesFromCurrent}
-                className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-emerald-200 transition"
+                className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#0B5D45] min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border border-emerald-200/80 transition whitespace-nowrap"
                 title="Lấy giá bán mới nhất từ danh mục giá cho các hạng mục đã đổi giá"
               >
-                <RefreshCw className="w-3 h-3 text-emerald-700" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 <span>Cập nhật giá</span>
               </button>
 
               <button
                 type="button"
                 onClick={addAllMissingPricesFromQuote}
-                className="hidden lg:inline-flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-800 min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-amber-200 transition"
+                className="hidden lg:inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border border-amber-200/80 transition whitespace-nowrap"
                 title="Thêm các hạng mục tự gõ trong báo giá vào danh mục giá (nháp)"
               >
-                <Plus className="w-3 h-3 text-amber-600" />
-                <span>Thêm vào bảng giá</span>
+                <Plus className="w-3.5 h-3.5 text-amber-700" />
+                <span>Lưu vào bảng giá</span>
               </button>
             </div>
 
             {/* View Mode Switcher */}
-            <div className="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-xs shrink-0">
+            <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 shrink-0">
               <button
                 type="button"
                 onClick={() => setRowViewMode('cards')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+                className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
                   rowViewMode === 'cards'
-                    ? 'bg-emerald-800 text-white shadow-xs'
+                    ? 'bg-[#0B5D45] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
-                title="Xem dạng thẻ (tối ưu thao tác vuốt chạm trên điện thoại & máy tính bảng)"
+                title="Xem dạng thẻ (tối ưu thao tác trên điện thoại)"
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 <span>Thẻ</span>
@@ -706,12 +719,12 @@ export const QuoteTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRowViewMode('table')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+                className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
                   rowViewMode === 'table'
-                    ? 'bg-emerald-800 text-white shadow-xs'
+                    ? 'bg-[#0B5D45] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
-                title="Xem dạng bảng đầy đủ (PC hoặc kéo ngang)"
+                title="Xem dạng bảng chi tiết"
               >
                 <Table className="w-3.5 h-3.5" />
                 <span>Bảng</span>
@@ -722,18 +735,28 @@ export const QuoteTab: React.FC = () => {
 
         {/* Empty State */}
         {currentQuote.rows.length === 0 ? (
-          <div className="p-10 text-center text-slate-400">
-            Chưa có hạng mục nào trong báo giá. Bấm <strong>+ Hạng mục</strong> để bắt đầu.
+          <div className="p-10 text-center space-y-3">
+            <p className="text-slate-500 text-sm">
+              Chưa có hạng mục nào trong báo giá hiện tại.
+            </p>
+            <button
+              type="button"
+              onClick={addQuoteRow}
+              className="inline-flex items-center gap-1.5 bg-[#0B5D45] hover:bg-[#094a37] text-white min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm hạng mục đầu tiên</span>
+            </button>
           </div>
         ) : rowViewMode === 'cards' ? (
-          /* Card View (Mobile & Tablet touch optimized) */
-          <div className="p-3 sm:p-4 space-y-3 bg-slate-50/50">
+          /* Card View (Mobile & Touch Optimized) */
+          <div className="p-3 sm:p-4 space-y-3 bg-slate-50/60">
             {currentQuote.rows.map((row, index) => {
               if (row.type === 'heading') {
                 return (
                   <div
                     key={row.id}
-                    className="p-3 bg-emerald-50/90 border border-emerald-200 rounded-2xl flex items-center justify-between gap-2 shadow-xs"
+                    className="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl flex items-center justify-between gap-2 shadow-2xs"
                   >
                     <div className="flex items-center gap-2 flex-1">
                       <div className="flex flex-col gap-0.5">
@@ -741,19 +764,19 @@ export const QuoteTab: React.FC = () => {
                           type="button"
                           onClick={() => moveRow(index, 'up')}
                           disabled={index === 0}
-                          className="p-1 text-slate-400 hover:text-emerald-700 disabled:opacity-20 rounded"
+                          className="p-1.5 text-slate-500 hover:text-[#0B5D45] disabled:opacity-20 rounded"
                           title="Di chuyển lên"
                         >
-                          <ArrowUp className="w-3 h-3" />
+                          <ArrowUp className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => moveRow(index, 'down')}
                           disabled={index === currentQuote.rows.length - 1}
-                          className="p-1 text-slate-400 hover:text-emerald-700 disabled:opacity-20 rounded"
+                          className="p-1.5 text-slate-500 hover:text-[#0B5D45] disabled:opacity-20 rounded"
                           title="Di chuyển xuống"
                         >
-                          <ArrowDown className="w-3 h-3" />
+                          <ArrowDown className="w-3.5 h-3.5" />
                         </button>
                       </div>
                       <input
@@ -761,13 +784,13 @@ export const QuoteTab: React.FC = () => {
                         value={row.title || ''}
                         onChange={(e) => updateQuoteRow(row.id, { title: e.target.value })}
                         placeholder="Nhập tiêu đề đề mục (VD: A. THIẾT BỊ CHÍNH)..."
-                        className="w-full bg-white px-3 py-2 border border-emerald-200/80 rounded-xl font-bold text-sm text-emerald-950 outline-none focus:border-emerald-600"
+                        className="w-full min-h-[40px] bg-white px-3 py-2 border border-emerald-200 rounded-lg font-semibold text-sm text-emerald-900 outline-none focus:border-[#0B5D45]"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => removeQuoteRow(row.id)}
-                      className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
                       title="Xóa đề mục"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -780,7 +803,7 @@ export const QuoteTab: React.FC = () => {
                 return (
                   <div
                     key={row.id}
-                    className="p-2.5 bg-slate-100/90 border border-slate-200 rounded-2xl flex items-center justify-between gap-2 shadow-xs"
+                    className="p-2.5 bg-slate-100/80 border border-slate-200 rounded-xl flex items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2 flex-1">
                       <div className="flex flex-col gap-0.5">
@@ -788,19 +811,19 @@ export const QuoteTab: React.FC = () => {
                           type="button"
                           onClick={() => moveRow(index, 'up')}
                           disabled={index === 0}
-                          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 rounded"
+                          className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-20 rounded"
                           title="Di chuyển lên"
                         >
-                          <ArrowUp className="w-3 h-3" />
+                          <ArrowUp className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => moveRow(index, 'down')}
                           disabled={index === currentQuote.rows.length - 1}
-                          className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 rounded"
+                          className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-20 rounded"
                           title="Di chuyển xuống"
                         >
-                          <ArrowDown className="w-3 h-3" />
+                          <ArrowDown className="w-3.5 h-3.5" />
                         </button>
                       </div>
                       <input
@@ -808,13 +831,13 @@ export const QuoteTab: React.FC = () => {
                         value={row.title || ''}
                         onChange={(e) => updateQuoteRow(row.id, { title: e.target.value })}
                         placeholder="Nhập tiêu đề phụ in nghiêng..."
-                        className="w-full bg-white px-3 py-1.5 border border-slate-200 rounded-xl font-bold italic text-xs text-slate-700 outline-none focus:border-emerald-600"
+                        className="w-full min-h-[40px] bg-white px-3 py-1.5 border border-slate-200 rounded-lg font-medium italic text-xs text-slate-700 outline-none focus:border-[#0B5D45]"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => removeQuoteRow(row.id)}
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
                       title="Xóa tiêu đề phụ"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -828,7 +851,7 @@ export const QuoteTab: React.FC = () => {
                 return (
                   <div
                     key={row.id}
-                    className="p-3 bg-emerald-50/60 border-2 border-emerald-300 rounded-2xl flex items-center justify-between gap-3 shadow-xs"
+                    className="p-3 bg-emerald-50/40 border border-emerald-200 rounded-xl flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-2">
                       <div className="flex flex-col gap-0.5">
@@ -836,7 +859,7 @@ export const QuoteTab: React.FC = () => {
                           type="button"
                           onClick={() => moveRow(index, 'up')}
                           disabled={index === 0}
-                          className="p-1 text-slate-400 hover:text-emerald-700 disabled:opacity-20 rounded"
+                          className="p-1 text-slate-400 hover:text-[#0B5D45] disabled:opacity-20 rounded"
                         >
                           <ArrowUp className="w-3 h-3" />
                         </button>
@@ -844,23 +867,23 @@ export const QuoteTab: React.FC = () => {
                           type="button"
                           onClick={() => moveRow(index, 'down')}
                           disabled={index === currentQuote.rows.length - 1}
-                          className="p-1 text-slate-400 hover:text-emerald-700 disabled:opacity-20 rounded"
+                          className="p-1 text-slate-400 hover:text-[#0B5D45] disabled:opacity-20 rounded"
                         >
                           <ArrowDown className="w-3 h-3" />
                         </button>
                       </div>
-                      <span className="font-bold text-xs uppercase tracking-wider text-emerald-950">
-                        TỔNG NHÓM
+                      <span className="font-semibold text-xs uppercase tracking-wider text-emerald-950">
+                        Tổng nhóm
                       </span>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono font-black text-sm sm:text-base text-emerald-900">
+                    <div className="flex items-center gap-2">
+                      <span className="tabular-nums font-bold text-sm sm:text-base text-[#0B5D45]">
                         {money(rowSubtotal)}
                       </span>
                       <button
                         type="button"
                         onClick={() => removeQuoteRow(row.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
                         title="Xóa dòng tổng nhóm"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -875,101 +898,100 @@ export const QuoteTab: React.FC = () => {
               const catItem = findCatalogPrice(row);
               const isPriceDifferent = catItem && Number(row.price) !== Number(catItem.price);
               const lineTotal = (Number(row.price) || 0) * (Number(row.qty) || 0);
+              const canSplitSpec = Boolean(row.name && /(?:^|\s)\+\s+/.test(row.name));
 
               return (
                 <div
                   key={row.id}
-                  className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-3 hover:border-emerald-200 transition"
+                  className="bg-white border border-slate-200/80 rounded-xl p-3.5 sm:p-4 shadow-xs space-y-3"
                 >
-                  {/* Card Header: STT, Badges, Up/Down, QuickEdit, Delete */}
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                  {/* Card Header */}
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-900 font-mono font-bold text-xs flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-md bg-emerald-50 border border-emerald-200/70 text-[#0B5D45] tabular-nums font-bold text-xs flex items-center justify-center shrink-0">
                         {itemCounter}
                       </span>
 
-                      {/* Sync Badges */}
                       {!catItem ? (
-                        <span className="text-[10px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                        <span className="text-[11px] font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80">
                           Chưa có trong bảng giá
                         </span>
                       ) : isPriceDifferent ? (
-                        <span className="text-[10px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                        <span className="text-[11px] font-medium text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/80">
                           Giá khác bảng giá
                         </span>
                       ) : (
-                        <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        <span className="text-[11px] font-medium text-[#0B5D45] bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80">
                           Đã đồng bộ
                         </span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      {/* Touch Move Up/Down */}
                       <button
                         type="button"
                         onClick={() => moveRow(index, 'up')}
                         disabled={index === 0}
-                        className="min-h-[34px] min-w-[34px] flex items-center justify-center text-slate-400 hover:text-emerald-700 hover:bg-slate-100 rounded-lg disabled:opacity-20 transition"
+                        className="min-h-[40px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-[#0B5D45] hover:bg-slate-100 rounded-lg disabled:opacity-20 transition"
                         title="Di chuyển lên"
                       >
-                        <ArrowUp className="w-3.5 h-3.5" />
+                        <ArrowUp className="w-4 h-4" />
                       </button>
 
                       <button
                         type="button"
                         onClick={() => moveRow(index, 'down')}
                         disabled={index === currentQuote.rows.length - 1}
-                        className="min-h-[34px] min-w-[34px] flex items-center justify-center text-slate-400 hover:text-emerald-700 hover:bg-slate-100 rounded-lg disabled:opacity-20 transition"
+                        className="min-h-[40px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-[#0B5D45] hover:bg-slate-100 rounded-lg disabled:opacity-20 transition"
                         title="Di chuyển xuống"
                       >
-                        <ArrowDown className="w-3.5 h-3.5" />
+                        <ArrowDown className="w-4 h-4" />
                       </button>
 
                       {isPriceDifferent && (
                         <button
                           type="button"
                           onClick={() => updatePriceFromCurrentForRow(row.id)}
-                          className="min-h-[34px] min-w-[34px] flex items-center justify-center text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition"
-                          title="Cập nhật đơn giá bán mới từ bảng giá cho riêng hạng mục này"
+                          className="min-h-[40px] min-w-[36px] flex items-center justify-center text-[#0B5D45] hover:bg-emerald-50 rounded-lg transition"
+                          title="Cập nhật đơn giá mới từ bảng giá"
                         >
-                          <RefreshCw className="w-3.5 h-3.5" />
+                          <RefreshCw className="w-4 h-4" />
                         </button>
                       )}
 
                       <button
                         type="button"
                         onClick={() => openQuickEdit(row.id)}
-                        className="min-h-[34px] min-w-[34px] flex items-center justify-center text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
+                        className="min-h-[40px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition"
                         title="Điều chỉnh nhanh thông số & bảng giá"
                       >
-                        <Settings className="w-3.5 h-3.5" />
+                        <Settings className="w-4 h-4" />
                       </button>
 
                       <button
                         type="button"
                         onClick={() => removeQuoteRow(row.id)}
-                        className="min-h-[34px] min-w-[34px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                        className="min-h-[40px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                         title="Xóa hạng mục"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Item Name Button Trigger */}
+                  {/* Item Name Picker Button */}
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                    <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
                       Tên hạng mục áp giá
                     </label>
                     <button
                       type="button"
                       onClick={() => openPricePicker(row.id)}
-                      className="w-full text-left min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 font-bold text-xs sm:text-sm text-slate-800 hover:text-emerald-900 transition flex items-center justify-between gap-2"
+                      className="w-full text-left min-h-[42px] px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 font-semibold text-xs sm:text-sm text-slate-900 hover:text-[#0B5D45] transition flex items-center justify-between gap-2"
                     >
                       <span className="truncate">{row.itemName || 'Chọn hạng mục áp giá...'}</span>
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-lg border border-slate-200 shrink-0">
-                        Đổi giá
+                      <span className="text-[11px] font-semibold text-[#0B5D45] bg-white px-2 py-0.5 rounded-md border border-slate-200 shrink-0">
+                        Chọn giá
                       </span>
                     </button>
                   </div>
@@ -977,10 +999,10 @@ export const QuoteTab: React.FC = () => {
                   {/* Specification / Description */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Quy cách chi tiết cho báo giá
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                        Quy cách chi tiết
                       </label>
-                      {row.name && /(?:^|\s)\+\s+/.test(row.name) && (
+                      {canSplitSpec && (
                         <button
                           type="button"
                           onClick={() =>
@@ -989,9 +1011,10 @@ export const QuoteTab: React.FC = () => {
                               detailIsCustom: true,
                             })
                           }
-                          className="text-[10px] text-emerald-700 hover:text-emerald-800 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] text-[#0B5D45] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-1 rounded-md font-semibold transition min-h-[28px]"
                           title="Tự động tách các mục dấu '+' thành từng dòng riêng"
                         >
+                          <CornerDownLeft className="w-3 h-3" />
                           <span>Tách dòng (+)</span>
                         </button>
                       )}
@@ -1005,15 +1028,15 @@ export const QuoteTab: React.FC = () => {
                         })
                       }
                       placeholder="Mô tả kỹ thuật riêng cho báo giá này..."
-                      className="w-full p-2.5 text-xs text-slate-700 bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-600 outline-none transition leading-relaxed auto-grow item-detail-textarea"
-                      minHeight={36}
+                      className="w-full p-2.5 text-xs text-slate-700 bg-slate-50/70 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none transition leading-relaxed auto-grow item-detail-textarea"
+                      minHeight={38}
                     />
                   </div>
 
                   {/* Input Grid: Unit, Qty, Price */}
                   <div className="grid grid-cols-3 gap-2.5 pt-1">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 text-center">
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 text-center">
                         ĐVT
                       </label>
                       <input
@@ -1021,24 +1044,24 @@ export const QuoteTab: React.FC = () => {
                         value={row.unit || ''}
                         onChange={(e) => updateQuoteRow(row.id, { unit: e.target.value })}
                         placeholder="cái..."
-                        className="w-full min-h-[40px] text-center p-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-600 outline-none font-medium text-slate-700"
+                        className="w-full min-h-[40px] text-center p-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none font-medium text-slate-700"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 text-center">
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 text-center">
                         Số lượng
                       </label>
                       <DecimalInput
                         value={row.qty}
                         onChange={(val) => updateQuoteRow(row.id, { qty: val })}
-                        className="w-full min-h-[40px] text-center p-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-600 outline-none font-mono font-bold text-slate-800"
+                        className="w-full min-h-[40px] text-center p-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none tabular-nums font-semibold text-slate-900"
                         placeholder="1"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 text-right">
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 text-right">
                         Đơn giá (đ)
                       </label>
                       <input
@@ -1049,15 +1072,15 @@ export const QuoteTab: React.FC = () => {
                         onChange={(e) =>
                           updateQuoteRow(row.id, { price: parseMoneyInput(e.target.value) })
                         }
-                        className="w-full min-h-[40px] text-right p-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-600 outline-none font-mono font-bold text-slate-800"
+                        className="w-full min-h-[40px] text-right p-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none tabular-nums font-semibold text-slate-900"
                       />
                     </div>
                   </div>
 
-                  {/* Total Bar for Card */}
+                  {/* Line Total Footer */}
                   <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-slate-500 font-medium">Thành tiền:</span>
-                    <span className="font-mono font-extrabold text-sm sm:text-base text-emerald-800">
+                    <span className="text-slate-500 font-medium">Thành tiền</span>
+                    <span className="tabular-nums font-bold text-sm sm:text-base text-[#0B5D45]">
                       {money(lineTotal)}
                     </span>
                   </div>
@@ -1066,15 +1089,15 @@ export const QuoteTab: React.FC = () => {
             })}
           </div>
         ) : (
-          /* Table View (Dense grid with Touch-Friendly Up/Down controls) */
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs min-w-[700px]">
-              <thead>
-                <tr className="bg-slate-100/80 text-slate-600 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
+          /* Desktop Table View with Sticky Header */
+          <div className="overflow-auto max-h-[70vh] scrollbar-thin">
+            <table className="w-full border-collapse text-left text-xs min-w-[740px]">
+              <thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs shadow-[0_1px_0_0_#e2e8f0]">
+                <tr className="text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                   <th className="p-3 w-16 text-center">STT</th>
-                  <th className="p-3 min-w-[280px]">Hạng mục / Quy cách chi tiết</th>
+                  <th className="p-3 min-w-[290px]">Hạng mục / Quy cách chi tiết</th>
                   <th className="p-3 w-20 text-center">ĐVT</th>
-                  <th className="p-3 w-24 text-center">Số lượng</th>
+                  <th className="p-3 w-24 text-right">Số lượng</th>
                   <th className="p-3 w-32 text-right">Đơn giá</th>
                   <th className="p-3 w-36 text-right">Thành tiền</th>
                   <th className="p-3 w-28 text-center">Thao tác</th>
@@ -1091,7 +1114,7 @@ export const QuoteTab: React.FC = () => {
                         onDragStart={(e) => handleDragStart(e, index)}
                         onDragOver={(e) => handleDragOver(e, index)}
                         onDragEnd={handleDragEnd}
-                        className={`bg-emerald-50/70 border-y border-emerald-200/80 group ${
+                        className={`bg-emerald-50/70 font-semibold text-emerald-900 border-y border-emerald-200/70 group ${
                           draggedIdx === index ? 'opacity-40' : ''
                         }`}
                       >
@@ -1105,7 +1128,7 @@ export const QuoteTab: React.FC = () => {
                                 type="button"
                                 onClick={() => moveRow(index, 'up')}
                                 disabled={index === 0}
-                                className="text-slate-400 hover:text-emerald-700 disabled:opacity-20"
+                                className="text-slate-400 hover:text-[#0B5D45] disabled:opacity-20"
                               >
                                 <ArrowUp className="w-2.5 h-2.5" />
                               </button>
@@ -1113,7 +1136,7 @@ export const QuoteTab: React.FC = () => {
                                 type="button"
                                 onClick={() => moveRow(index, 'down')}
                                 disabled={index === currentQuote.rows.length - 1}
-                                className="text-slate-400 hover:text-emerald-700 disabled:opacity-20"
+                                className="text-slate-400 hover:text-[#0B5D45] disabled:opacity-20"
                               >
                                 <ArrowDown className="w-2.5 h-2.5" />
                               </button>
@@ -1126,14 +1149,14 @@ export const QuoteTab: React.FC = () => {
                             value={row.title || ''}
                             onChange={(e) => updateQuoteRow(row.id, { title: e.target.value })}
                             placeholder="Nhập tiêu đề đề mục (VD: A. THIẾT BỊ CHÍNH)..."
-                            className="w-full bg-transparent font-bold text-sm text-emerald-900 outline-none"
+                            className="w-full bg-transparent font-semibold text-sm text-emerald-900 outline-none placeholder:text-emerald-700/40"
                           />
                         </td>
                         <td className="p-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => removeQuoteRow(row.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded transition"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                             title="Xóa đề mục"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1151,7 +1174,7 @@ export const QuoteTab: React.FC = () => {
                         onDragStart={(e) => handleDragStart(e, index)}
                         onDragOver={(e) => handleDragOver(e, index)}
                         onDragEnd={handleDragEnd}
-                        className={`bg-slate-50 border-y border-slate-200/60 group ${
+                        className={`bg-slate-50 italic text-slate-700 border-y border-slate-200/60 group ${
                           draggedIdx === index ? 'opacity-40' : ''
                         }`}
                       >
@@ -1186,14 +1209,14 @@ export const QuoteTab: React.FC = () => {
                             value={row.title || ''}
                             onChange={(e) => updateQuoteRow(row.id, { title: e.target.value })}
                             placeholder="Nhập tiêu đề phụ in nghiêng..."
-                            className="w-full bg-transparent font-bold italic text-xs text-slate-700 outline-none"
+                            className="w-full bg-transparent font-semibold italic text-xs text-slate-700 outline-none"
                           />
                         </td>
                         <td className="p-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => removeQuoteRow(row.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded transition"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                             title="Xóa tiêu đề phụ"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1212,7 +1235,7 @@ export const QuoteTab: React.FC = () => {
                         onDragStart={(e) => handleDragStart(e, index)}
                         onDragOver={(e) => handleDragOver(e, index)}
                         onDragEnd={handleDragEnd}
-                        className={`bg-emerald-50/40 border-t-2 border-emerald-300/80 font-bold text-emerald-950 group ${
+                        className={`bg-emerald-50/40 font-semibold text-emerald-950 border-t-2 border-emerald-200/90 group ${
                           draggedIdx === index ? 'opacity-40' : ''
                         }`}
                       >
@@ -1223,17 +1246,17 @@ export const QuoteTab: React.FC = () => {
                             </span>
                           </div>
                         </td>
-                        <td colSpan={4} className="p-2.5 text-right uppercase tracking-wider text-[11px]">
-                          TỔNG NHÓM
+                        <td colSpan={4} className="p-2.5 text-right uppercase tracking-wider text-[11px] text-emerald-900">
+                          Tổng nhóm
                         </td>
-                        <td className="p-2.5 text-right font-mono font-extrabold text-emerald-900">
+                        <td className="p-2.5 text-right tabular-nums font-bold text-[#0B5D45]">
                           {money(rowSubtotal)}
                         </td>
                         <td className="p-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => removeQuoteRow(row.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded transition"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                             title="Xóa dòng tổng nhóm"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1243,12 +1266,13 @@ export const QuoteTab: React.FC = () => {
                     );
                   }
 
-                  // Item Row
+                  // Normal Item Row
                   itemCounter++;
                   const catItem = findCatalogPrice(row);
                   const isPriceDifferent =
                     catItem && Number(row.price) !== Number(catItem.price);
                   const lineTotal = (Number(row.price) || 0) * (Number(row.qty) || 0);
+                  const canSplitSpec = Boolean(row.name && /(?:^|\s)\+\s+/.test(row.name));
 
                   return (
                     <tr
@@ -1257,13 +1281,13 @@ export const QuoteTab: React.FC = () => {
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
                       onDragEnd={handleDragEnd}
-                      className={`hover:bg-slate-50/70 transition-colors group ${
+                      className={`bg-white hover:bg-slate-50/80 transition-colors group ${
                         draggedIdx === index ? 'opacity-40 bg-slate-100' : ''
                       }`}
                     >
-                      {/* Drag & STT with Touch Arrows */}
-                      <td className="p-2.5 text-center">
-                        <div className="flex items-center justify-center gap-1">
+                      {/* Drag & STT */}
+                      <td className="p-2.5 text-center align-top">
+                        <div className="flex items-center justify-center gap-1 pt-1">
                           <span className="cursor-grab active:cursor-grabbing text-slate-300 group-hover:text-slate-500 transition">
                             <GripVertical className="w-3 h-3" />
                           </span>
@@ -1272,7 +1296,7 @@ export const QuoteTab: React.FC = () => {
                               type="button"
                               onClick={() => moveRow(index, 'up')}
                               disabled={index === 0}
-                              className="text-slate-300 hover:text-emerald-700 disabled:opacity-20"
+                              className="text-slate-300 hover:text-[#0B5D45] disabled:opacity-20"
                             >
                               <ArrowUp className="w-2.5 h-2.5" />
                             </button>
@@ -1280,46 +1304,45 @@ export const QuoteTab: React.FC = () => {
                               type="button"
                               onClick={() => moveRow(index, 'down')}
                               disabled={index === currentQuote.rows.length - 1}
-                              className="text-slate-300 hover:text-emerald-700 disabled:opacity-20"
+                              className="text-slate-300 hover:text-[#0B5D45] disabled:opacity-20"
                             >
                               <ArrowDown className="w-2.5 h-2.5" />
                             </button>
                           </div>
-                          <span className="font-mono font-semibold text-slate-600 text-xs">
+                          <span className="tabular-nums font-semibold text-slate-600 text-xs">
                             {itemCounter}
                           </span>
                         </div>
                       </td>
 
                       {/* Name & Details */}
-                      <td className="p-2.5">
-                        <div className="space-y-1">
+                      <td className="p-2.5 align-top">
+                        <div className="space-y-1.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <button
                               type="button"
                               onClick={() => openPricePicker(row.id)}
-                              className="text-left font-bold text-slate-800 hover:text-emerald-700 transition cursor-pointer max-w-full text-xs sm:text-sm"
+                              className="text-left font-semibold text-slate-900 hover:text-[#0B5D45] transition max-w-full text-xs sm:text-[13px]"
                             >
                               {row.itemName || 'Chọn hạng mục áp giá...'}
                             </button>
 
-                            {/* Catalog sync status badges */}
                             {!catItem ? (
-                              <span className="text-[10px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                              <span className="text-[10px] font-medium text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/80">
                                 Chưa có trong bảng giá
                               </span>
                             ) : isPriceDifferent ? (
-                              <span className="text-[10px] font-medium text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                              <span className="text-[10px] font-medium text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80">
                                 Giá khác bảng giá
                               </span>
                             ) : (
-                              <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                              <span className="text-[10px] font-medium text-[#0B5D45] bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/80">
                                 Đã đồng bộ
                               </span>
                             )}
                           </div>
 
-                          <div className="relative group/qspec">
+                          <div className="space-y-1">
                             <AutoResizeTextarea
                               value={row.name || ''}
                               onChange={(e) =>
@@ -1328,52 +1351,55 @@ export const QuoteTab: React.FC = () => {
                                   detailIsCustom: true,
                                 })
                               }
-                              placeholder="Mô tả riêng cho báo giá này..."
-                              className="w-full p-1.5 text-xs text-slate-600 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-emerald-600 rounded-lg outline-none transition leading-relaxed auto-grow item-detail-textarea"
-                              minHeight={32}
+                              placeholder="Mô tả quy cách kỹ thuật riêng cho báo giá này..."
+                              className="w-full p-1.5 text-xs text-slate-600 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none transition leading-relaxed auto-grow item-detail-textarea"
+                              minHeight={30}
                             />
-                            {row.name && /(?:^|\s)\+\s+/.test(row.name) && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateQuoteRow(row.id, {
-                                    name: formatDetailMultiline(row.name),
-                                    detailIsCustom: true,
-                                  })
-                                }
-                                className="hidden group-hover/qspec:inline-flex text-[10px] text-emerald-800 bg-emerald-100/90 hover:bg-emerald-200 border border-emerald-300 px-1.5 py-0.5 rounded font-bold absolute right-1 bottom-1 shadow-xs transition cursor-pointer"
-                                title="Tự động tách các mục dấu '+' thành từng dòng riêng"
-                              >
-                                Tách dòng (+)
-                              </button>
+                            {canSplitSpec && (
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateQuoteRow(row.id, {
+                                      name: formatDetailMultiline(row.name),
+                                      detailIsCustom: true,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 text-[10px] text-[#0B5D45] bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 rounded-md font-semibold transition"
+                                  title="Tự động tách các mục dấu '+' thành từng dòng riêng"
+                                >
+                                  <CornerDownLeft className="w-2.5 h-2.5" />
+                                  <span>Tách dòng (+)</span>
+                                </button>
+                              </div>
                             )}
                           </div>
                         </div>
                       </td>
 
                       {/* ĐVT */}
-                      <td className="p-2.5 text-center">
+                      <td className="p-2.5 text-center align-top">
                         <input
                           type="text"
                           value={row.unit || ''}
                           onChange={(e) => updateQuoteRow(row.id, { unit: e.target.value })}
                           placeholder="cái..."
-                          className="w-full text-center p-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-emerald-600 rounded outline-none font-medium text-slate-700 min-h-[36px]"
+                          className="w-full text-center p-1.5 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none font-medium text-slate-700 min-h-[36px]"
                         />
                       </td>
 
                       {/* Số lượng */}
-                      <td className="p-2.5 text-center">
+                      <td className="p-2.5 text-right align-top">
                         <DecimalInput
                           value={row.qty}
                           onChange={(val) => updateQuoteRow(row.id, { qty: val })}
-                          className="w-full text-center p-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-emerald-600 rounded outline-none font-mono font-semibold text-slate-800 min-h-[36px]"
+                          className="w-full text-right p-1.5 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none tabular-nums font-semibold text-slate-800 min-h-[36px]"
                           placeholder="1"
                         />
                       </td>
 
                       {/* Đơn giá */}
-                      <td className="p-2.5 text-right">
+                      <td className="p-2.5 text-right align-top">
                         <input
                           type="text"
                           inputMode="decimal"
@@ -1382,23 +1408,25 @@ export const QuoteTab: React.FC = () => {
                           onChange={(e) =>
                             updateQuoteRow(row.id, { price: parseMoneyInput(e.target.value) })
                           }
-                          className="w-full text-right p-1 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-emerald-600 rounded outline-none font-mono font-bold text-slate-800 min-h-[36px]"
+                          className="w-full text-right p-1.5 text-xs bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none tabular-nums font-semibold text-slate-900 min-h-[36px]"
                         />
                       </td>
 
                       {/* Thành tiền */}
-                      <td className="p-2.5 text-right font-mono font-extrabold text-slate-900 text-xs sm:text-sm">
-                        {money(lineTotal)}
+                      <td className="p-2.5 text-right align-top">
+                        <div className="pt-2 tabular-nums font-bold text-slate-900 text-xs sm:text-[13px]">
+                          {money(lineTotal)}
+                        </div>
                       </td>
 
                       {/* Actions */}
-                      <td className="p-2.5 text-center">
-                        <div className="flex items-center justify-center gap-1">
+                      <td className="p-2.5 text-center align-top">
+                        <div className="flex items-center justify-center gap-1 pt-1">
                           {isPriceDifferent && (
                             <button
                               type="button"
                               onClick={() => updatePriceFromCurrentForRow(row.id)}
-                              className="p-1 text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 rounded transition"
+                              className="p-1.5 text-[#0B5D45] hover:bg-emerald-50 rounded-lg transition"
                               title="Cập nhật đơn giá bán mới từ bảng giá cho riêng hạng mục này"
                             >
                               <RefreshCw className="w-3.5 h-3.5" />
@@ -1408,7 +1436,7 @@ export const QuoteTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openQuickEdit(row.id)}
-                            className="p-1 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded transition"
+                            className="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition"
                             title="Điều chỉnh nhanh thông số & bảng giá"
                           >
                             <Settings className="w-3.5 h-3.5" />
@@ -1417,7 +1445,7 @@ export const QuoteTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => removeQuoteRow(row.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                             title="Xóa hạng mục"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1433,11 +1461,11 @@ export const QuoteTab: React.FC = () => {
         )}
 
         {/* Totals & Notes Section */}
-        <div className="p-5 border-t border-slate-200 bg-slate-50/40">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="p-4 sm:p-5 border-t border-slate-200/80 bg-slate-50/40">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Notes & Terms */}
-            <div className="lg:col-span-7 space-y-2">
-              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+            <div className="lg:col-span-7 space-y-1.5">
+              <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
                 Ghi chú / Điều khoản báo giá
               </label>
               <textarea
@@ -1445,50 +1473,50 @@ export const QuoteTab: React.FC = () => {
                 value={currentQuote.notes}
                 onChange={(e) => updateCurrentQuote({ notes: e.target.value })}
                 placeholder="Điều khoản thanh toán, thời gian giao hàng, bảo hành..."
-                className="w-full p-3 text-xs bg-white border border-slate-200 rounded-xl focus:border-emerald-600 outline-none leading-relaxed"
+                className="w-full p-3 text-xs bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none leading-relaxed transition"
               />
             </div>
 
             {/* Calculations Box */}
-            <div className="lg:col-span-5 bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-2.5">
+            <div className="lg:col-span-5 bg-white p-4 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs space-y-2.5">
               <div className="flex items-center justify-between text-xs text-slate-600">
-                <span>Tạm tính (chưa VAT)</span>
-                <span className="font-mono font-bold text-slate-800">{money(subtotal)}</span>
+                <span>Tạm tính ({itemCount} hạng mục)</span>
+                <span className="tabular-nums font-semibold text-slate-900">{money(subtotal)}</span>
               </div>
 
               {currentQuote.discountEnabled && (
-                <div className="flex items-center justify-between text-xs text-amber-700 bg-amber-50/70 p-1.5 rounded-lg border border-amber-100">
+                <div className="flex items-center justify-between text-xs text-amber-800 bg-amber-50/70 px-2.5 py-1.5 rounded-lg border border-amber-200/70">
                   <span>
                     Giảm giá{' '}
                     {currentQuote.discountType === 'percent'
                       ? `(${formatDecimalInput(currentQuote.discountValue)}%)`
                       : ''}
                   </span>
-                  <span className="font-mono font-bold">- {money(discountAmount)}</span>
+                  <span className="tabular-nums font-semibold">- {money(discountAmount)}</span>
                 </div>
               )}
 
               <div className="flex items-center justify-between text-xs text-slate-600">
-                <span>VAT ({formatDecimalInput(currentQuote.vat)}%)</span>
-                <span className="font-mono font-bold text-slate-800">{money(vatAmount)}</span>
+                <span>Thuế VAT ({formatDecimalInput(currentQuote.vat)}%)</span>
+                <span className="tabular-nums font-semibold text-slate-900">{money(vatAmount)}</span>
               </div>
 
-              <div className="border-t border-slate-200 pt-2.5 flex items-center justify-between">
+              <div className="border-t border-slate-200 pt-3 flex items-center justify-between gap-2">
                 <div>
-                  <span className="font-extrabold text-sm text-emerald-950 uppercase tracking-tight block">
-                    TỔNG THANH TOÁN
+                  <span className="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-tight block">
+                    Tổng thanh toán
                   </span>
                   <span className="text-[10px] text-slate-400">Đã bao gồm thuế VAT</span>
                 </div>
                 <div className="text-right">
-                  <span className="font-black text-lg sm:text-xl text-emerald-800 font-mono">
+                  <span className="font-extrabold text-lg sm:text-xl text-[#0B5D45] tabular-nums">
                     {money(grandTotal)}
                   </span>
                 </div>
               </div>
 
-              <div className="border-t border-dashed border-slate-200 pt-2 text-[11px] text-slate-600">
-                <span className="font-bold text-slate-700">Bằng chữ: </span>
+              <div className="border-t border-dashed border-slate-200 pt-2.5 text-[11px] text-slate-600 leading-relaxed">
+                <span className="font-semibold text-slate-700">Bằng chữ: </span>
                 <span className="italic">{numberToVietnameseWords(grandTotal)}</span>
               </div>
             </div>
@@ -1497,38 +1525,46 @@ export const QuoteTab: React.FC = () => {
       </div>
 
       {/* 4. Saved Quotes Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-slate-500" />
-            <h3 className="font-bold text-sm text-slate-800">
-              Danh sách báo giá đã lưu ({savedQuotes.length})
+            <h3 className="font-bold text-sm text-slate-900">
+              Danh sách báo giá đã lưu{' '}
+              <span className="tabular-nums text-slate-500 font-semibold">({savedQuotes.length})</span>
             </h3>
           </div>
         </div>
 
         {savedQuotes.length === 0 ? (
           <p className="text-xs text-slate-400 py-3">
-            Chưa có báo giá nào được lưu. Bấm "Lưu báo giá" ở thanh menu trên cùng để lưu trữ.
+            Chưa có báo giá nào được lưu. Nhấn <strong>Lưu</strong> để lưu báo giá hiện tại.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto scrollbar-thin">
             {savedQuotes.map((q) => {
-              const qTotal = (q.rows || [])
+              const qSub = (q.rows || [])
                 .filter((r) => r.type === 'item')
                 .reduce((s, r) => s + (Number(r.price) || 0) * (Number(r.qty) || 0), 0);
+              const qDisc = q.discountEnabled
+                ? q.discountType === 'amount'
+                  ? Math.min(qSub, Math.max(0, Number(q.discountValue) || 0))
+                  : Math.min(qSub, Math.max(0, (qSub * (Number(q.discountValue) || 0)) / 100))
+                : 0;
+              const qTaxable = Math.max(0, qSub - qDisc);
+              const qGrand = qTaxable + (qTaxable * (Number(q.vat) || 0)) / 100;
               const isCurrent = q.id === currentQuote.id;
 
               return (
                 <div
                   key={q.id}
-                  className={`py-2.5 px-3 rounded-xl flex items-center justify-between gap-3 hover:bg-slate-50 transition ${
-                    isCurrent ? 'bg-emerald-50/50 border border-emerald-200/60' : ''
+                  className={`py-2.5 px-3 rounded-lg flex items-center justify-between gap-3 hover:bg-slate-50 transition ${
+                    isCurrent ? 'bg-emerald-50/60 border border-emerald-200/70' : ''
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold font-mono text-emerald-800 text-xs">{q.no}</span>
+                      <span className="font-bold tabular-nums text-[#0B5D45] text-xs">{q.no}</span>
                       <span className="text-slate-300">·</span>
                       <span className="font-semibold text-slate-800 text-xs truncate max-w-xs">
                         {q.customer || 'Khách hàng'}
@@ -1539,24 +1575,27 @@ export const QuoteTab: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      <span>Ngày: {q.date}</span>
-                      {q.project && <span> · Dự án: {q.project}</span>}
+                    <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span className="tabular-nums">Ngày: {q.date}</span>
+                      {q.project && <span className="truncate max-w-sm">· {q.project}</span>}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <span className="hidden sm:inline text-xs font-semibold tabular-nums text-slate-700 mr-1">
+                      {money(qGrand)}
+                    </span>
                     <button
                       type="button"
                       onClick={() => loadSavedQuote(q.id)}
-                      className="px-2.5 py-1 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg transition"
+                      className="min-h-[36px] px-3 py-1 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-[#0B5D45] border border-emerald-200/70 rounded-lg transition"
                     >
                       Mở
                     </button>
                     <button
                       type="button"
                       onClick={() => duplicateSavedQuote(q.id)}
-                      className="p-1 text-slate-400 hover:text-slate-700 rounded transition"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
                       title="Nhân đôi báo giá"
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -1564,7 +1603,7 @@ export const QuoteTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => deleteSavedQuote(q.id)}
-                      className="p-1 text-slate-400 hover:text-rose-600 rounded transition"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                       title="Xóa báo giá"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1577,20 +1616,94 @@ export const QuoteTab: React.FC = () => {
         )}
       </div>
 
-      {/* Mobile Floating Mini-Total Bar */}
-      <div className="md:hidden fixed bottom-[68px] left-3 right-3 z-30 bg-emerald-950/95 text-white backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-xl border border-emerald-700/50 flex items-center justify-between text-xs animate-in slide-in-from-bottom-2 duration-200 print:hidden">
-        <div>
-          <span className="text-[10px] text-emerald-300 block font-medium uppercase tracking-wider">Tổng thanh toán:</span>
-          <span className="font-mono font-black text-sm text-emerald-200">{money(grandTotal)}</span>
+      {/* 5. Sticky Desktop Summary Bar */}
+      <div className="hidden md:flex sticky bottom-3 z-20 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-xl px-5 py-3 items-center justify-between gap-4 print:hidden">
+        <div className="flex items-center gap-5 lg:gap-7 flex-wrap text-xs">
+          <div>
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 block">
+              Tạm tính
+            </span>
+            <span className="tabular-nums font-bold text-slate-800 text-sm">
+              {money(subtotal)}
+            </span>
+          </div>
+
+          {currentQuote.discountEnabled && discountAmount > 0 && (
+            <div className="pl-5 border-l border-slate-200">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-600 block">
+                Chiết khấu
+              </span>
+              <span className="tabular-nums font-bold text-amber-700 text-sm">
+                - {money(discountAmount)}
+              </span>
+            </div>
+          )}
+
+          <div className="pl-5 border-l border-slate-200">
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 block">
+              VAT ({formatDecimalInput(currentQuote.vat)}%)
+            </span>
+            <span className="tabular-nums font-bold text-slate-800 text-sm">
+              {money(vatAmount)}
+            </span>
+          </div>
+
+          <div className="pl-5 border-l border-slate-200">
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-emerald-700 block">
+              Tổng thanh toán
+            </span>
+            <span className="tabular-nums font-extrabold text-[#0B5D45] text-base lg:text-lg">
+              {money(grandTotal)}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
+
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={addQuoteRow}
-            className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs flex items-center gap-1 transition shadow-xs"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>+ Hạng mục</span>
+            <span>Thêm mục</span>
+          </button>
+          <button
+            type="button"
+            onClick={saveQuote}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition whitespace-nowrap"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Lưu báo giá</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Floating Summary Bar (positioned cleanly above Bottom Nav) */}
+      <div className="md:hidden fixed bottom-[76px] left-3 right-3 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2 text-xs print:hidden">
+        <div className="min-w-0">
+          <div className="text-[10px] text-slate-500 font-medium truncate tabular-nums">
+            Tạm tính: {money(subtotal)} · VAT {formatDecimalInput(currentQuote.vat)}%
+          </div>
+          <div className="tabular-nums font-extrabold text-sm text-[#0B5D45] truncate">
+            {money(grandTotal)}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={addQuoteRow}
+            className="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-semibold text-xs flex items-center gap-1 transition whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Mục</span>
+          </button>
+          <button
+            type="button"
+            onClick={saveQuote}
+            className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] active:scale-95 text-white font-semibold text-xs flex items-center gap-1 transition shadow-xs whitespace-nowrap"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Lưu</span>
           </button>
         </div>
       </div>

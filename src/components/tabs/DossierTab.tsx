@@ -96,14 +96,59 @@ export const DossierTab: React.FC = () => {
   const [viewMode, setViewMode] = useState<'preview' | 'form'>('preview');
   const [isInlineEditing, setIsInlineEditing] = useState<boolean>(false);
   const [commonExpanded, setCommonExpanded] = useState<boolean>(false);
-  const [zoomScale, setZoomScale] = useState<number>(() => {
-    if (typeof window !== 'undefined') {
-      if (window.innerWidth < 640) return 60;
-      if (window.innerWidth < 1024) return 85;
-    }
-    return 100;
+  const [zoomScale, setZoomScale] = useState<number>(100);
+  const [sheetSize, setSheetSize] = useState<{ width: number; height: number }>({
+    width: 794,
+    height: 0,
   });
+  const previewViewportRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+
+  const calculateFitZoom = React.useCallback(() => {
+    const viewport = previewViewportRef.current;
+    if (!viewport) return 100;
+    const pad = window.innerWidth < 640 ? 20 : 48;
+    const available = Math.max(240, viewport.clientWidth - pad);
+    const naturalW = previewRef.current?.offsetWidth || 794;
+    return Math.max(35, Math.min(100, Math.floor((available / naturalW) * 100)));
+  }, []);
+
+  // Measure rendered A4 sheet height & width dynamically so scaled wrapper eliminates blank scroll space
+  useEffect(() => {
+    const el = previewRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      setSheetSize({
+        width: el.offsetWidth || 794,
+        height: el.offsetHeight || 0,
+      });
+    };
+
+    updateSize();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => updateSize());
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [activeType, viewMode, currentQuote]);
+
+  // Auto-fit on mount / resize when viewport is narrower than A4
+  useEffect(() => {
+    const applyAutoFit = () => {
+      const fit = calculateFitZoom();
+      setZoomScale((prev) => (window.innerWidth < 900 ? fit : prev < fit ? fit : prev));
+    };
+    const raf = requestAnimationFrame(() => {
+      setZoomScale(calculateFitZoom());
+    });
+    window.addEventListener('resize', applyAutoFit);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', applyAutoFit);
+    };
+  }, [calculateFitZoom]);
 
   // Financial calculations
   const subtotal = useMemo(() => {
@@ -470,21 +515,25 @@ export const DossierTab: React.FC = () => {
 
   const activeDocMeta = DOSSIER_TYPES.find((d) => d.id === activeType) || DOSSIER_TYPES[0];
 
+  const scaleFactor = zoomScale / 100;
+  const scaledSheetWidth = Math.round((sheetSize.width || 794) * scaleFactor);
+  const scaledSheetHeight = sheetSize.height > 0 ? Math.round(sheetSize.height * scaleFactor) : undefined;
+
   return (
-    <div className="space-y-4 sm:space-y-6 pb-12 print:p-0 print:m-0 print:space-y-0 print:pb-0">
+    <div className="space-y-4 sm:space-y-5 pb-12 print:p-0 print:m-0 print:space-y-0 print:pb-0">
       {/* 1. Header Toolbar (Responsive PC/Tablet/Phone) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 print:hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5 print:hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0 shadow-inner">
-              <FolderArchive className="w-5 h-5 text-blue-700" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0B5D45] flex items-center justify-center shrink-0">
+              <FolderArchive className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-bold text-base sm:text-lg text-slate-800">
+                <h2 className="font-bold text-base sm:text-lg text-slate-900">
                   Bộ hồ sơ kinh tế &amp; Nghiệm thu thanh lý
                 </h2>
-                <span className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                <span className="bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold px-2 py-0.5 rounded-md whitespace-nowrap">
                   Nghị định 30/2020/NĐ-CP
                 </span>
               </div>
@@ -499,52 +548,50 @@ export const DossierTab: React.FC = () => {
             <button
               type="button"
               onClick={handleSaveToQuote}
-              className="px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm min-h-[38px]"
+              className="px-3.5 py-2 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] active:scale-[0.98] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs min-h-[40px] whitespace-nowrap"
               title="Lưu toàn bộ chỉnh sửa hồ sơ này cùng với báo giá hiện tại"
             >
-              <Save className="w-4 h-4" />
-              <span className="hidden xs:inline">Lưu hồ sơ vào báo giá</span>
-              <span className="xs:hidden">Lưu</span>
+              <Save className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Lưu hồ sơ</span>
+              <span className="sm:hidden">Lưu</span>
             </button>
 
             <button
               type="button"
               onClick={syncFromQuote}
-              className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-200 min-h-[38px]"
+              className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-200 min-h-[40px] whitespace-nowrap"
               title="Đồng bộ lại thông tin dự án, đơn giá và đối tác từ báo giá"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-slate-600" />
-              <span className="hidden sm:inline">Đồng bộ từ báo giá</span>
-              <span className="sm:hidden">Đồng bộ</span>
+              <RefreshCw className="w-3.5 h-3.5 text-[#0B5D45]" />
+              <span className="hidden sm:inline">Đồng bộ</span>
             </button>
 
             <button
               type="button"
               onClick={handlePrint}
-              className="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs min-h-[38px]"
+              className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-200 min-h-[40px] whitespace-nowrap"
               title="In trực tiếp hồ sơ đang chọn ra giấy hoặc xuất file PDF chuẩn A4"
             >
-              <Printer className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden xs:inline">In hồ sơ (A4)</span>
-              <span className="xs:hidden">In A4</span>
+              <Printer className="w-3.5 h-3.5 text-slate-600" />
+              <span>In A4</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportWord}
-              className="px-2.5 sm:px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs min-h-[38px]"
+              className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-200 min-h-[40px] whitespace-nowrap"
               title="Xuất hồ sơ này ra file Word (.docx) chuẩn thể thức"
             >
-              <FileDown className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Xuất Word (.docx)</span>
-              <span className="xs:hidden">Word</span>
+              <FileDown className="w-3.5 h-3.5 text-blue-600" />
+              <span className="hidden sm:inline">Xuất Word</span>
+              <span className="sm:hidden">Word</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* 2. Document Selection Tabs (Responsive horizontal slider on phone) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-2 sm:p-2.5 print:hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-2 sm:p-2.5 print:hidden">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
           {DOSSIER_TYPES.map((d, index) => {
             const isActive = activeType === d.id;
@@ -553,15 +600,15 @@ export const DossierTab: React.FC = () => {
                 key={d.id}
                 type="button"
                 onClick={() => setActiveType(d.id)}
-                className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-2 shrink-0 min-h-[40px] ${
+                className={`px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-2 shrink-0 min-h-[40px] ${
                   isActive
-                    ? 'bg-emerald-800 text-white shadow-sm'
+                    ? 'bg-[#0B5D45] text-white shadow-xs'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/70'
                 }`}
               >
                 <span
-                  className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-bold ${
-                    isActive ? 'bg-emerald-700 text-emerald-100' : 'bg-slate-200 text-slate-600'
+                  className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-bold tabular-nums ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
                   }`}
                 >
                   {index + 1}
@@ -575,20 +622,20 @@ export const DossierTab: React.FC = () => {
       </div>
 
       {/* 3. Common Project Data Card (Collapsible) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden print:hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden print:hidden">
         <button
           type="button"
           onClick={() => setCommonExpanded(!commonExpanded)}
-          className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition"
+          className="w-full min-h-[48px] px-4 sm:px-5 py-3 flex items-center justify-between text-left hover:bg-slate-50 transition"
         >
-          <div className="flex items-center gap-2.5">
-            <Building className="w-4 h-4 text-emerald-700" />
-            <h3 className="font-bold text-xs sm:text-sm text-slate-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Building className="w-4 h-4 text-[#0B5D45] shrink-0" />
+            <h3 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
               Dữ liệu pháp nhân &amp; Dự án (Bên A, Bên B, Địa điểm, Hợp đồng)
             </h3>
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-            <span>{commonExpanded ? 'Thu gọn' : 'Chỉnh sửa pháp nhân'}</span>
+          <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold shrink-0 ml-2 whitespace-nowrap">
+            <span>{commonExpanded ? 'Thu gọn' : 'Chỉnh sửa'}</span>
             <ChevronDown
               className={`w-4 h-4 transition-transform duration-200 ${
                 commonExpanded ? 'rotate-180' : ''
@@ -805,15 +852,15 @@ export const DossierTab: React.FC = () => {
         )}
       </div>
 
-      {/* 4. Action bar with Mode Switch & Inline Edit Toggle */}
-      <div className="bg-slate-100/80 p-2 sm:p-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2.5 print:hidden">
-        <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+      {/* 4. Action bar with Mode Switch, Zoom Controls (with Fit) & Inline Edit Toggle */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5 print:hidden">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
           <button
             type="button"
             onClick={() => setViewMode('preview')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+            className={`min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
               viewMode === 'preview'
-                ? 'bg-emerald-800 text-white shadow-xs'
+                ? 'bg-[#0B5D45] text-white shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -824,26 +871,26 @@ export const DossierTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setViewMode('form')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+            className={`min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
               viewMode === 'form'
-                ? 'bg-emerald-800 text-white shadow-xs'
+                ? 'bg-[#0B5D45] text-white shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Điều chỉnh thông số ({activeDocMeta.short})</span>
+            <span>Thông số ({activeDocMeta.short})</span>
           </button>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           {viewMode === 'preview' && (
             <>
-              {/* Zoom Controls */}
-              <div className="flex items-center bg-white rounded-xl border border-slate-200 p-0.5 text-xs text-slate-600">
+              {/* Zoom Controls with Fit button */}
+              <div className="flex items-center bg-slate-100 rounded-lg border border-slate-200 p-0.5 text-xs text-slate-700">
                 <button
                   type="button"
-                  onClick={() => setZoomScale((prev) => Math.max(45, prev - 15))}
-                  className="p-1.5 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
+                  onClick={() => setZoomScale((prev) => Math.max(35, prev - 10))}
+                  className="min-h-[34px] min-w-[32px] flex items-center justify-center hover:text-slate-950 hover:bg-white rounded-md transition"
                   title="Thu nhỏ"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
@@ -851,18 +898,28 @@ export const DossierTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setZoomScale(100)}
-                  className="px-1.5 sm:px-2 py-1 font-mono text-[11px] font-bold hover:text-slate-900 transition"
+                  className="min-h-[34px] px-2 tabular-nums text-[11px] font-bold hover:text-slate-950 hover:bg-white rounded-md transition"
                   title="Về tỷ lệ chuẩn 100%"
                 >
                   {zoomScale}%
                 </button>
                 <button
                   type="button"
-                  onClick={() => setZoomScale((prev) => Math.min(150, prev + 15))}
-                  className="p-1.5 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
+                  onClick={() => setZoomScale((prev) => Math.min(150, prev + 10))}
+                  className="min-h-[34px] min-w-[32px] flex items-center justify-center hover:text-slate-950 hover:bg-white rounded-md transition"
                   title="Phóng to"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomScale(calculateFitZoom())}
+                  className="min-h-[34px] px-2 flex items-center gap-1 hover:text-[#0B5D45] hover:bg-white rounded-md text-[11px] font-semibold transition border-l border-slate-200/80 ml-0.5 whitespace-nowrap"
+                  title="Thu phóng vừa chiều ngang màn hình"
+                >
+                  <Maximize2 className="w-3 h-3" />
+                  <span className="hidden sm:inline">Vừa màn hình</span>
+                  <span className="sm:hidden">Fit</span>
                 </button>
               </div>
 
@@ -870,23 +927,23 @@ export const DossierTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsInlineEditing(!isInlineEditing)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition border whitespace-nowrap ${
                   isInlineEditing
-                    ? 'bg-amber-100 text-amber-900 border-amber-300 ring-2 ring-amber-400/30'
+                    ? 'bg-amber-100 text-amber-950 border-amber-300 ring-2 ring-amber-400/30'
                     : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                 }`}
                 title="Cho phép nhấp chuột sửa trực tiếp câu từ ngay trên trang A4"
               >
                 <Edit3 className="w-3.5 h-3.5 text-amber-700" />
-                <span className="hidden xs:inline">{isInlineEditing ? 'Đang sửa trực tiếp' : 'Sửa trực tiếp trên A4'}</span>
-                <span className="xs:hidden">{isInlineEditing ? 'Đang sửa' : 'Sửa A4'}</span>
+                <span className="hidden sm:inline">{isInlineEditing ? 'Đang sửa trực tiếp' : 'Sửa trực tiếp trên A4'}</span>
+                <span className="sm:hidden">{isInlineEditing ? 'Đang sửa' : 'Sửa A4'}</span>
               </button>
 
               {/* Reset text */}
               <button
                 type="button"
                 onClick={handleResetDocument}
-                className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium border border-slate-200 transition"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium border border-slate-200 transition"
                 title="Khôi phục câu từ về mẫu chuẩn"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -1142,28 +1199,31 @@ export const DossierTab: React.FC = () => {
         </div>
       )}
 
-      {/* 6. Live Administrative Document Preview (Realistic A4 Sheet) */}
-      <div className="w-full overflow-auto flex flex-col items-center py-2 sm:py-4 bg-slate-100/60 rounded-2xl p-2 sm:p-4 print:p-0 print:m-0 print:bg-transparent print:rounded-none print:overflow-visible print:block print:w-full">
+      {/* 6. Live Administrative Document Preview (Realistic A4 Paper on Subtle Gray Desk) */}
+      <div
+        ref={previewViewportRef}
+        className="w-full overflow-auto py-4 sm:py-6 px-2.5 sm:px-6 bg-slate-200/70 rounded-xl border border-slate-300/60 print:p-0 print:m-0 print:bg-transparent print:border-none print:rounded-none print:overflow-visible print:block print:w-full"
+      >
         {isInlineEditing && (
-          <div className="w-full max-w-[210mm] bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-4 py-2.5 mb-3 flex flex-col sm:flex-row sm:items-center justify-between text-xs shadow-xs animate-in fade-in gap-2.5 shrink-0 print:hidden">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+          <div className="w-full max-w-[210mm] mx-auto bg-amber-50 border border-amber-300 text-amber-950 rounded-xl px-4 py-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between text-xs shadow-xs animate-in fade-in gap-2.5 shrink-0 print:hidden">
+            <div className="flex items-start sm:items-center gap-2">
+              <Edit3 className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
               <span>
-                <strong>Chế độ sửa trực tiếp trên A4 đang bật:</strong> Nhấp vào bất kỳ đoạn văn bản, điều khoản có viền nét đứt màu vàng để chỉnh sửa trực tiếp. Sau khi sửa xong, nhấn <strong>Lưu hồ sơ</strong> để lưu lại.
+                <strong>Chế độ sửa trực tiếp trên A4 đang bật:</strong> Nhấp vào bất kỳ đoạn văn bản có viền nét đứt màu vàng để chỉnh sửa trực tiếp, sau đó nhấn <strong>Lưu hồ sơ</strong>.
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
               <button
                 type="button"
                 onClick={handleSaveToQuote}
-                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition shadow-xs cursor-pointer"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] text-white font-semibold transition shadow-xs whitespace-nowrap"
               >
                 Lưu hồ sơ
               </button>
               <button
                 type="button"
                 onClick={() => setIsInlineEditing(false)}
-                className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-medium transition cursor-pointer"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-950 font-semibold transition whitespace-nowrap"
               >
                 Xong
               </button>
@@ -1171,18 +1231,29 @@ export const DossierTab: React.FC = () => {
           </div>
         )}
 
-        <div
-          ref={previewRef}
-          id="dossier-print-root"
-          style={{
-            transform: zoomScale === 100 ? 'none' : `scale(${zoomScale / 100})`,
-            transformOrigin: 'top center',
-            transition: 'transform 0.15s ease-out',
-            width: '210mm',
-            minWidth: '680px',
-          }}
-          className="bg-white text-slate-900 shadow-2xl p-6 sm:p-12 md:p-14 rounded-xs border border-slate-300/80 font-['Times_New_Roman',serif] text-[13pt] leading-[1.4] my-2 transition-all print:p-0 print:m-0 print:border-none print:shadow-none print:w-full print:min-w-0 print:rounded-none print:my-0"
-        >
+        <div className="min-w-full flex justify-center print:block print:w-full">
+          <div
+            className="a4-scale-wrapper relative shrink-0 print:w-full print:h-auto"
+            style={
+              zoomScale === 100
+                ? { width: '210mm' }
+                : {
+                    width: `${scaledSheetWidth}px`,
+                    height: scaledSheetHeight ? `${scaledSheetHeight}px` : undefined,
+                  }
+            }
+          >
+            <div
+              ref={previewRef}
+              id="dossier-print-root"
+              style={{
+                width: '210mm',
+                transform: zoomScale === 100 ? 'none' : `scale(${scaleFactor})`,
+                transformOrigin: 'top left',
+                transition: 'transform 0.15s ease-out',
+              }}
+              className="bg-white text-slate-900 shadow-lg p-6 sm:p-12 md:p-14 rounded-[2px] border border-slate-300/70 font-['Times_New_Roman',serif] text-[13pt] leading-[1.4] print:p-0 print:m-0 print:border-none print:shadow-none print:w-full print:min-w-0 print:rounded-none print:my-0"
+            >
           {/* Header Quốc hiệu - Tiêu ngữ & Đơn vị theo chuẩn Nghị định 30/2020/NĐ-CP */}
           <div className="grid grid-cols-2 gap-4 items-start mb-6 text-center">
             <div>
@@ -1873,6 +1944,8 @@ Kính mong Quý Công ty sớm xem xét và thanh toán đúng hạn. Trân tr�
               </div>
             </div>
           )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

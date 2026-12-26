@@ -11,11 +11,9 @@ import {
   FileUp,
   Share2,
   Trash2,
-  Menu,
   ChevronDown,
   Layers,
-  Sparkles,
-  Download,
+  DatabaseBackup,
 } from 'lucide-react';
 import { TabType } from '../types';
 
@@ -32,7 +30,6 @@ export const Header: React.FC = () => {
     exportPricesJson,
     importPricesJson,
     clearAllPrices,
-    showToast,
   } = useApp();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -40,15 +37,22 @@ export const Header: React.FC = () => {
   const quoteFileInputRef = useRef<HTMLInputElement>(null);
   const priceFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Close menu on click outside
+  // Close menu on click outside or Escape key
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setMenuOpen(false);
+    }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleQuoteFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -67,39 +71,41 @@ export const Header: React.FC = () => {
     }
   };
 
-  const navItems: { id: TabType; label: string; icon: React.ReactNode }[] = [
-    { id: 'quote', label: 'Tạo báo giá', icon: <FileText className="w-4 h-4" /> },
-    { id: 'analysis', label: 'Phân tích lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
-    { id: 'price', label: 'Cập nhật giá', icon: <Coins className="w-4 h-4" /> },
-    { id: 'dossier', label: 'Hồ sơ kinh tế', icon: <FolderArchive className="w-4 h-4" /> },
+  const navItems: { id: TabType; label: string; shortLabel: string; icon: React.ReactNode }[] = [
+    { id: 'quote', label: 'Tạo báo giá', shortLabel: 'Báo giá', icon: <FileText className="w-3.5 h-3.5" /> },
+    { id: 'analysis', label: 'Phân tích lợi nhuận', shortLabel: 'Phân tích', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+    { id: 'price', label: 'Cập nhật giá', shortLabel: 'Đơn giá', icon: <Coins className="w-3.5 h-3.5" /> },
+    { id: 'dossier', label: 'Hồ sơ kinh tế', shortLabel: 'Hồ sơ', icon: <FolderArchive className="w-3.5 h-3.5" /> },
   ];
 
   return (
-    <header className="sticky top-0 z-30 bg-emerald-800 text-white shadow-md border-b border-emerald-900/40 print:hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
-          {/* Brand Zone */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-white/10 backdrop-blur border border-white/20 flex items-center justify-center text-emerald-200 shadow-inner">
-              <Layers className="w-5 h-5 text-emerald-300" />
+    <header className="sticky top-0 z-30 backdrop-blur-md bg-white/90 border-b border-slate-200 text-slate-800 print:hidden">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 gap-3">
+          {/* 1. Brand Zone */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('quote')}
+            className="flex items-center gap-2.5 shrink-0 text-left group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#0B5D45] flex items-center justify-center text-white shadow-xs group-hover:bg-[#094a37] transition-colors">
+              <Layers className="w-4.5 h-4.5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-lg sm:text-xl tracking-tight text-white">
-                  QuotePro
-                </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider bg-emerald-900/60 border border-emerald-700/60 px-1.5 py-0.5 rounded text-emerald-200 hidden sm:inline-block">
-                  V4.5 Pro
-                </span>
+            <div className="leading-tight">
+              <div className="font-extrabold text-base sm:text-lg tracking-tight text-slate-900">
+                QuotePro
               </div>
-              <p className="text-[11px] text-emerald-200/80 hidden sm:block -mt-0.5">
-                Quản lý &amp; tạo báo giá chuyên nghiệp
+              <p className="text-[11px] text-slate-500 hidden xl:block font-medium">
+                Quản lý báo giá &amp; hồ sơ
               </p>
             </div>
-          </div>
+          </button>
 
-          {/* Navigation Tabs (Desktop & Tablet) */}
-          <nav className="hidden md:flex items-center gap-1 bg-emerald-900/50 p-1 rounded-xl border border-emerald-700/50">
+          {/* 2. Navigation Pill Tabs (Desktop & Tablet) */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-full border border-slate-200/80"
+          >
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -107,107 +113,80 @@ export const Header: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex items-center gap-1.5 md:px-2.5 lg:px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
+                  className={`flex items-center gap-1.5 px-3 lg:px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
                     active
-                      ? 'bg-white text-emerald-950 shadow-sm'
-                      : 'text-emerald-100 hover:text-white hover:bg-white/10'
+                      ? 'bg-[#0B5D45] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
                   }`}
                 >
                   {item.icon}
                   <span className="hidden lg:inline">{item.label}</span>
-                  <span className="lg:hidden">{item.label.split(' ')[0]}</span>
+                  <span className="lg:hidden">{item.shortLabel}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Actions Zone: Quick save, Print & File Menu Dropdown */}
-          <div className="flex items-center gap-1.5 sm:gap-2 relative" ref={menuRef}>
+          {/* 3. Actions Zone: Lưu, In/PDF, Xuất Word, Menu Sao lưu */}
+          <div className="flex items-center gap-1.5 sm:gap-2 relative shrink-0" ref={menuRef}>
             <button
               type="button"
               onClick={saveQuote}
-              className="inline-flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 active:scale-95 text-white min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold shadow-sm transition border border-emerald-600/60"
+              className="inline-flex items-center justify-center gap-1.5 bg-[#0B5D45] hover:bg-[#094a37] active:scale-[0.98] text-white min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xs transition whitespace-nowrap"
               title="Lưu báo giá hiện tại vào trình duyệt"
             >
-              <Save className="w-4 h-4" />
-              <span className="hidden sm:inline">Lưu</span>
+              <Save className="w-3.5 h-3.5" />
+              <span>Lưu</span>
             </button>
 
             <button
               type="button"
               onClick={printQuote}
-              className="inline-flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 active:scale-95 text-white min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition border border-white/15"
-              title="In báo giá hoặc xuất PDF trình duyệt"
+              className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition border border-slate-200 shadow-2xs whitespace-nowrap"
+              title="Xem trước & In báo giá / Xuất PDF chuẩn A4"
             >
-              <Printer className="w-4 h-4" />
-              <span className="hidden md:inline">In / PDF</span>
+              <Printer className="w-3.5 h-3.5 text-slate-600" />
+              <span className="hidden sm:inline">In / PDF</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="inline-flex items-center justify-center gap-1 bg-white text-emerald-900 hover:bg-emerald-50 active:scale-95 min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold shadow transition border border-emerald-100"
-              aria-label="Mở menu tệp"
+              onClick={exportQuoteWord}
+              className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition border border-slate-200 shadow-2xs whitespace-nowrap"
+              title="Xuất báo giá sang file Word (.docx)"
             >
-              <Menu className="w-4 h-4 text-emerald-800" />
-              <span className="hidden sm:inline">Tệp</span>
-              <ChevronDown className="w-3 h-3 text-emerald-700 opacity-80" />
+              <FileDown className="w-3.5 h-3.5 text-blue-600" />
+              <span className="hidden xl:inline">Xuất Word</span>
+              <span className="hidden sm:inline xl:hidden">Word</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-label="Mở menu sao lưu và tệp"
+              className={`inline-flex items-center justify-center gap-1 min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold transition border whitespace-nowrap ${
+                menuOpen
+                  ? 'bg-slate-100 border-slate-300 text-slate-900'
+                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700 shadow-2xs'
+              }`}
+              title="Sao lưu, khôi phục & Quản lý dữ liệu JSON"
+            >
+              <DatabaseBackup className="w-3.5 h-3.5 text-[#0B5D45]" />
+              <span className="hidden sm:inline">Sao lưu</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
+                  menuOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
             {/* Dropdown Menu */}
             {menuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 py-2.5 text-slate-800 z-50 animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Thao tác báo giá
+              <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-xl border border-slate-200 py-2 text-slate-800 z-50 animate-in fade-in zoom-in-95 duration-100">
+                <div className="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Sao lưu &amp; Đồng bộ dữ liệu
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    saveQuote();
-                  }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
-                >
-                  <Save className="w-4 h-4 text-emerald-600" />
-                  <span>Lưu báo giá hiện tại</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    printQuote();
-                  }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
-                >
-                  <Printer className="w-4 h-4 text-slate-600" />
-                  <span>In báo giá (Chuẩn A4)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    exportQuoteWord();
-                  }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 flex items-center gap-2.5 transition"
-                >
-                  <FileDown className="w-4 h-4 text-blue-600" />
-                  <span>Xuất báo giá sang Word (.docx)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    exportCurrentQuoteSync();
-                  }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
-                >
-                  <Share2 className="w-4 h-4 text-emerald-600" />
-                  <span>Xuất gói đồng bộ báo giá hiện tại</span>
-                </button>
 
                 <button
                   type="button"
@@ -215,10 +194,10 @@ export const Header: React.FC = () => {
                     setMenuOpen(false);
                     exportQuotesBackup();
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
+                  className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2.5 transition"
                   title="Xuất 1 file JSON duy nhất chứa Công ty, Danh mục giá và toàn bộ Báo giá"
                 >
-                  <FileDown className="w-4 h-4 text-emerald-700" />
+                  <FileDown className="w-4 h-4 text-[#0B5D45] shrink-0" />
                   <span>Sao lưu toàn bộ dữ liệu (JSON)</span>
                 </button>
 
@@ -228,16 +207,28 @@ export const Header: React.FC = () => {
                     setMenuOpen(false);
                     quoteFileInputRef.current?.click();
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
+                  className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2.5 transition"
                   title="Khôi phục từ file Sao lưu toàn bộ hoặc nhập file báo giá JSON"
                 >
-                  <FileUp className="w-4 h-4 text-slate-600" />
+                  <FileUp className="w-4 h-4 text-slate-600 shrink-0" />
                   <span>Khôi phục dữ liệu / Báo giá (JSON)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    exportCurrentQuoteSync();
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2.5 transition"
+                >
+                  <Share2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Xuất gói đồng bộ báo giá hiện tại</span>
                 </button>
 
                 <div className="my-1.5 border-t border-slate-100" />
 
-                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Danh mục đơn giá
                 </div>
 
@@ -247,9 +238,9 @@ export const Header: React.FC = () => {
                     setMenuOpen(false);
                     exportPricesJson();
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
+                  className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2.5 transition"
                 >
-                  <FileDown className="w-4 h-4 text-amber-600" />
+                  <FileDown className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>Xuất danh mục giá (JSON)</span>
                 </button>
 
@@ -259,9 +250,9 @@ export const Header: React.FC = () => {
                     setMenuOpen(false);
                     priceFileInputRef.current?.click();
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition"
+                  className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2.5 transition"
                 >
-                  <FileUp className="w-4 h-4 text-amber-600" />
+                  <FileUp className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>Nhập danh mục giá (JSON)</span>
                 </button>
 
@@ -273,9 +264,9 @@ export const Header: React.FC = () => {
                     setMenuOpen(false);
                     clearAllPrices();
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition"
+                  className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition"
                 >
-                  <Trash2 className="w-4 h-4 text-rose-500" />
+                  <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
                   <span>Xóa toàn bộ đơn giá</span>
                 </button>
               </div>
