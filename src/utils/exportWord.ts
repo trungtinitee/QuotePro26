@@ -545,7 +545,7 @@ export async function exportQuoteToWord(quote: Quote, company: CompanyInfo): Pro
                       font: 'Arial',
                     },
                   ],
-                  { spaceAfter: 0, line: 240 }
+                  { spaceAfter: 0, line: 240, keepNext: true }
                 ),
               ],
               {
@@ -611,8 +611,9 @@ export async function exportQuoteToWord(quote: Quote, company: CompanyInfo): Pro
         })
       );
     }
+    const specLines = detail ? parseSpecLines(detail) : [];
+    const isLongItem = specLines.length >= 5 || detail.length > 300 || title.length > 300;
     if (detail) {
-      const specLines = parseSpecLines(detail);
       specLines.forEach((sLine, sIdx) => {
         const bulletText = `+ ${sLine.replace(/^[+•\-*]\s*/, '')}`;
         detailParas.push(
@@ -654,7 +655,7 @@ export async function exportQuoteToWord(quote: Quote, company: CompanyInfo): Pro
             { width: 1550, vAlign: 'top', pad: 70, borders: true }
           ),
         ],
-        { cantSplit: true }
+        { cantSplit: !isLongItem }
       )
     );
   }

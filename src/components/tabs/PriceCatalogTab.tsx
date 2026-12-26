@@ -69,17 +69,17 @@ export const PriceCatalogTab: React.FC = () => {
       {priceDraftDirty && (
         <div
           role="status"
-          className="bg-amber-50 border border-amber-300/90 rounded-xl p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-150"
+          className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300/90 dark:border-amber-800/80 rounded-xl p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-150"
         >
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-4.5 h-4.5" />
             </div>
             <div>
-              <h3 className="font-bold text-xs sm:text-sm text-amber-950">
+              <h3 className="font-bold text-xs sm:text-sm text-amber-950 dark:text-amber-200">
                 Có thay đổi nháp chưa lưu chính thức
               </h3>
-              <p className="text-xs text-amber-800/90 mt-0.5">
+              <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
                 Nhấn <strong>Lưu cập nhật giá</strong> để áp dụng bảng giá mới làm giá nguồn cho toàn hệ thống, hoặc <strong>Hủy nháp</strong> để quay lại bản đã lưu.
               </p>
             </div>
@@ -89,7 +89,7 @@ export const PriceCatalogTab: React.FC = () => {
             <button
               type="button"
               onClick={discardPriceDraft}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-white hover:bg-amber-100/70 text-amber-900 border border-amber-300 text-xs font-semibold transition whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-amber-100/70 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-semibold transition whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Hủy nháp</span>
@@ -97,7 +97,7 @@ export const PriceCatalogTab: React.FC = () => {
             <button
               type="button"
               onClick={savePriceChanges}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] dark:bg-emerald-600 dark:hover:bg-emerald-500 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition whitespace-nowrap"
             >
               <Save className="w-3.5 h-3.5" />
               <span>Lưu cập nhật giá</span>
@@ -107,17 +107,17 @@ export const PriceCatalogTab: React.FC = () => {
       )}
 
       {/* 2. Page Header Card */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0B5D45] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-[#0B5D45] dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Coins className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-bold text-base sm:text-lg text-slate-900">
+              <h2 className="font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100">
                 Danh mục hạng mục &amp; Đơn giá nguồn
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Giá bán = Giá vốn × Hệ số lợi nhuận. Đơn giá đã lưu là nguồn chuẩn cho báo giá &amp; phân tích lợi nhuận.
               </p>
             </div>
@@ -125,7 +125,7 @@ export const PriceCatalogTab: React.FC = () => {
 
           <div className="flex items-center gap-2 flex-wrap">
             {!priceDraftDirty && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-[#0B5D45] border border-emerald-200/70 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D45] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 text-xs font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Đã lưu chính thức</span>
               </span>
@@ -133,10 +133,10 @@ export const PriceCatalogTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsGlobalKeyModalOpen(true)}
-              className="min-h-[40px] px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-200 whitespace-nowrap"
+              className="min-h-[40px] px-3 py-2 rounded-lg bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-200 dark:border-slate-700 whitespace-nowrap"
               title="Xem danh sách GlobalKey định danh"
             >
-              <Key className="w-3.5 h-3.5 text-slate-500" />
+              <Key className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span>Xem GlobalKey</span>
             </button>
           </div>
@@ -144,7 +144,7 @@ export const PriceCatalogTab: React.FC = () => {
       </div>
 
       {/* 3. Sticky Compact Search, Group Filter & Action Bar */}
-      <div className="sticky top-[68px] z-20 bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-xs p-3 sm:p-3.5">
+      <div className="sticky top-[68px] z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-3 sm:p-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
           {/* Search & Group Filter */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
@@ -155,7 +155,7 @@ export const PriceCatalogTab: React.FC = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Tìm mã, tên, quy cách (dùng ';' để kết hợp nhiều từ khóa)..."
-                className="w-full min-h-[40px] pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none transition"
+                className="w-full min-h-[40px] pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50/70 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-[#0B5D45] dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-700/10 dark:focus:ring-emerald-500/20 outline-none text-slate-800 dark:text-slate-100 placeholder-slate-400 transition"
               />
             </div>
 
@@ -165,7 +165,7 @@ export const PriceCatalogTab: React.FC = () => {
                 <select
                   value={selectedGroup}
                   onChange={(e) => setSelectedGroup(e.target.value)}
-                  className="w-full min-h-[40px] pl-8 pr-3 py-2 text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] outline-none text-slate-700 font-medium"
+                  className="w-full min-h-[40px] pl-8 pr-3 py-2 text-xs sm:text-sm bg-slate-50/70 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none text-slate-700 dark:text-slate-100 font-medium"
                 >
                   <option value="all">Tất cả nhóm ({prices.length})</option>
                   {groups.map((g) => (
@@ -184,7 +184,7 @@ export const PriceCatalogTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => addPriceItem()}
-                className="inline-flex items-center gap-1.5 bg-[#0B5D45] hover:bg-[#094a37] active:scale-[0.98] text-white min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold shadow-xs transition whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 bg-[#0B5D45] hover:bg-[#094a37] dark:bg-emerald-600 dark:hover:bg-emerald-500 active:scale-[0.98] text-white min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold shadow-xs transition whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Thêm hạng mục</span>
@@ -194,7 +194,7 @@ export const PriceCatalogTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={savePriceChanges}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-xs font-semibold transition whitespace-nowrap"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Lưu giá</span>
@@ -203,14 +203,14 @@ export const PriceCatalogTab: React.FC = () => {
             </div>
 
             {/* View Mode Toggle */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 shrink-0">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0">
               <button
                 type="button"
                 onClick={() => setCatalogViewMode('cards')}
                 className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
                   catalogViewMode === 'cards'
-                    ? 'bg-[#0B5D45] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B5D45] dark:bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -222,8 +222,8 @@ export const PriceCatalogTab: React.FC = () => {
                 onClick={() => setCatalogViewMode('table')}
                 className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
                   catalogViewMode === 'table'
-                    ? 'bg-[#0B5D45] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B5D45] dark:bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Table className="w-3.5 h-3.5" />
@@ -235,10 +235,10 @@ export const PriceCatalogTab: React.FC = () => {
       </div>
 
       {/* 4. Main Catalog Content Card */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
         {filteredPrices.length === 0 ? (
           <div className="p-10 text-center space-y-3">
-            <p className="text-slate-500 text-xs sm:text-sm">
+            <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
               {prices.length === 0
                 ? 'Chưa có hạng mục nào trong danh mục giá.'
                 : 'Không tìm thấy hạng mục nào khớp với bộ lọc hiện tại.'}
@@ -247,7 +247,7 @@ export const PriceCatalogTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => addPriceItem()}
-                className="inline-flex items-center gap-1.5 bg-[#0B5D45] hover:bg-[#094a37] text-white min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 bg-[#0B5D45] hover:bg-[#094a37] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold transition"
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm hạng mục đầu tiên</span>
@@ -256,19 +256,19 @@ export const PriceCatalogTab: React.FC = () => {
           </div>
         ) : catalogViewMode === 'cards' ? (
           /* Cards View for Mobile/Tablet */
-          <div className="p-3 sm:p-4 space-y-3 bg-slate-50/60">
+          <div className="p-3 sm:p-4 space-y-3 bg-slate-50/60 dark:bg-slate-950/60">
             {filteredPrices.map((p) => {
               const canSplitSpec = Boolean(p.detail && /(?:^|\s)\+\s+/.test(p.detail));
 
               return (
                 <div
                   key={p.id}
-                  className="bg-white border border-slate-200/80 rounded-xl p-3.5 sm:p-4 shadow-xs space-y-3"
+                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 shadow-xs space-y-3"
                 >
                   {/* Header: Code badge, Group input, Duplicate, Delete */}
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="tabular-nums font-bold text-xs text-[#0B5D45] bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-md">
+                      <span className="tabular-nums font-bold text-xs text-[#0B5D45] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/70 px-2.5 py-1 rounded-md">
                         {p.code}
                       </span>
                       <input
@@ -276,7 +276,7 @@ export const PriceCatalogTab: React.FC = () => {
                         value={p.group || ''}
                         onChange={(e) => updatePriceItem(p.id, { group: e.target.value })}
                         placeholder="Nhóm (VD: Thiết bị)..."
-                        className="min-h-[36px] text-xs text-slate-700 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#0B5D45] rounded-lg px-2.5 py-1 outline-none font-medium max-w-[160px]"
+                        className="min-h-[36px] text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg px-2.5 py-1 outline-none font-medium max-w-[160px] dark:placeholder-slate-400"
                       />
                     </div>
 
@@ -284,7 +284,7 @@ export const PriceCatalogTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => duplicatePriceItem(p.id)}
-                        className="min-h-[40px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+                        className="min-h-[40px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
                         title="Nhân đôi hạng mục"
                       >
                         <Copy className="w-4 h-4" />
@@ -293,7 +293,7 @@ export const PriceCatalogTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => deletePriceItem(p.id)}
-                        className="min-h-[40px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                        className="min-h-[40px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
                         title="Xóa hạng mục"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -303,7 +303,7 @@ export const PriceCatalogTab: React.FC = () => {
 
                   {/* Name */}
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                    <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                       Tên hạng mục
                     </label>
                     <input
@@ -311,21 +311,21 @@ export const PriceCatalogTab: React.FC = () => {
                       value={p.name}
                       onChange={(e) => updatePriceItem(p.id, { name: e.target.value })}
                       placeholder="Nhập tên hạng mục..."
-                      className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none font-semibold text-slate-900"
+                      className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-800 focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none font-semibold text-slate-900 dark:text-slate-100 dark:placeholder-slate-400"
                     />
                   </div>
 
                   {/* Specs */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         Quy cách kỹ thuật / Chi tiết
                       </label>
                       {canSplitSpec && (
                         <button
                           type="button"
                           onClick={() => updatePriceItem(p.id, { detail: formatDetailMultiline(p.detail) })}
-                          className="inline-flex items-center gap-1 text-[11px] text-[#0B5D45] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-1 rounded-md font-semibold transition min-h-[28px]"
+                          className="inline-flex items-center gap-1 text-[11px] text-[#0B5D45] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/80 dark:border-emerald-800/70 px-2 py-1 rounded-md font-semibold transition min-h-[28px]"
                           title="Tự động tách các mục dấu '+' thành từng dòng riêng"
                         >
                           <CornerDownLeft className="w-3 h-3" />
@@ -337,7 +337,7 @@ export const PriceCatalogTab: React.FC = () => {
                       value={p.detail}
                       onChange={(e) => updatePriceItem(p.id, { detail: e.target.value })}
                       placeholder="Mô tả kỹ thuật, xuất xứ, thông số..."
-                      className="w-full p-2.5 text-xs text-slate-700 bg-slate-50/70 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none transition leading-relaxed auto-grow item-detail-textarea"
+                      className="w-full p-2.5 text-xs text-slate-700 dark:text-slate-200 bg-slate-50/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-800 focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none transition leading-relaxed auto-grow item-detail-textarea"
                       minHeight={38}
                     />
                   </div>
@@ -345,7 +345,7 @@ export const PriceCatalogTab: React.FC = () => {
                   {/* Numbers Grid: ĐVT, Giá vốn, Hệ số, Giá bán */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 text-center">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 text-center">
                         ĐVT
                       </label>
                       <input
@@ -353,12 +353,12 @@ export const PriceCatalogTab: React.FC = () => {
                         value={p.unit}
                         onChange={(e) => updatePriceItem(p.id, { unit: e.target.value })}
                         placeholder="cái..."
-                        className="w-full min-h-[40px] text-center p-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none font-medium text-slate-700"
+                        className="w-full min-h-[40px] text-center p-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-800 focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none font-medium text-slate-700 dark:text-slate-100"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 text-right">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 text-right">
                         Giá vốn (đ)
                       </label>
                       <input
@@ -369,27 +369,27 @@ export const PriceCatalogTab: React.FC = () => {
                         onChange={(e) =>
                           updatePriceItem(p.id, { cost: parseMoneyInput(e.target.value) })
                         }
-                        className="w-full min-h-[40px] text-right p-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none tabular-nums font-semibold text-slate-900"
+                        className="w-full min-h-[40px] text-right p-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-800 focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-semibold text-slate-900 dark:text-slate-100"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 text-right">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 text-right">
                         Hệ số lãi
                       </label>
                       <DecimalInput
                         value={p.profitFactor}
                         onChange={(val) => updatePriceItem(p.id, { profitFactor: val })}
-                        className="w-full min-h-[40px] text-right p-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#0B5D45] outline-none tabular-nums font-semibold text-slate-900"
+                        className="w-full min-h-[40px] text-right p-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-800 focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-semibold text-slate-900 dark:text-slate-100"
                         placeholder="1,2"
                       />
                     </div>
 
-                    <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-lg p-2 flex flex-col justify-center">
-                      <span className="text-[10px] font-semibold text-emerald-800 uppercase tracking-wider text-right block">
+                    <div className="bg-emerald-50/70 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 rounded-lg p-2 flex flex-col justify-center">
+                      <span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider text-right block">
                         Giá bán (đ)
                       </span>
-                      <span className="tabular-nums font-extrabold text-xs sm:text-sm text-[#0B5D45] text-right mt-0.5">
+                      <span className="tabular-nums font-extrabold text-xs sm:text-sm text-[#0B5D45] dark:text-emerald-400 text-right mt-0.5">
                         {money(p.price)}
                       </span>
                     </div>
@@ -402,8 +402,8 @@ export const PriceCatalogTab: React.FC = () => {
           /* Master Catalog Table View with Sticky Header */
           <div className="overflow-auto max-h-[68vh] scrollbar-thin">
             <table className="w-full text-left text-xs border-collapse min-w-[820px]">
-              <thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs shadow-[0_1px_0_0_#e2e8f0]">
-                <tr className="text-slate-600 font-bold uppercase text-[10px] tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs shadow-[0_1px_0_0_#e2e8f0] dark:shadow-[0_1px_0_0_#1e293b]">
+                <tr className="text-slate-600 dark:text-slate-200 font-bold uppercase text-[10px] tracking-wider">
                   <th className="p-3 w-24">Mã</th>
                   <th className="p-3 min-w-[180px]">Tên hạng mục</th>
                   <th className="p-3 min-w-[240px]">Chi tiết hạng mục / Quy cách</th>
@@ -416,19 +416,19 @@ export const PriceCatalogTab: React.FC = () => {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredPrices.map((p) => {
                   const canSplitSpec = Boolean(p.detail && /(?:^|\s)\+\s+/.test(p.detail));
 
                   return (
-                    <tr key={p.id} className="bg-white hover:bg-slate-50/80 transition">
+                    <tr key={p.id} className="bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
                       {/* Mã */}
                       <td className="p-2.5 align-top">
                         <input
                           type="text"
                           value={p.code}
                           readOnly
-                          className="w-full min-h-[36px] p-1 tabular-nums font-bold text-[#0B5D45] bg-emerald-50/60 border border-emerald-200/70 rounded-lg text-xs text-center cursor-not-allowed"
+                          className="w-full min-h-[36px] p-1 tabular-nums font-bold text-[#0B5D45] dark:text-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 rounded-lg text-xs text-center cursor-not-allowed"
                           title="Mã tự động do hệ thống cấp"
                         />
                       </td>
@@ -440,7 +440,7 @@ export const PriceCatalogTab: React.FC = () => {
                           value={p.name}
                           onChange={(e) => updatePriceItem(p.id, { name: e.target.value })}
                           placeholder="Tên hạng mục..."
-                          className="w-full min-h-[36px] p-1.5 font-semibold text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none"
+                          className="w-full min-h-[36px] p-1.5 font-semibold text-slate-900 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none dark:placeholder-slate-400"
                         />
                       </td>
 
@@ -451,7 +451,7 @@ export const PriceCatalogTab: React.FC = () => {
                             value={p.detail}
                             onChange={(e) => updatePriceItem(p.id, { detail: e.target.value })}
                             placeholder="Mô tả kỹ thuật, xuất xứ..."
-                            className="w-full p-1.5 text-slate-600 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none text-xs leading-relaxed auto-grow item-detail-textarea"
+                            className="w-full p-1.5 text-slate-600 dark:text-slate-300 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none text-xs leading-relaxed auto-grow item-detail-textarea"
                             minHeight={30}
                           />
                           {canSplitSpec && (
@@ -459,7 +459,7 @@ export const PriceCatalogTab: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => updatePriceItem(p.id, { detail: formatDetailMultiline(p.detail) })}
-                                className="inline-flex items-center gap-1 text-[10px] text-[#0B5D45] bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 rounded-md font-semibold transition"
+                                className="inline-flex items-center gap-1 text-[10px] text-[#0B5D45] dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/80 dark:border-emerald-800/70 px-2 py-0.5 rounded-md font-semibold transition"
                                 title="Tự động tách các mục '+' thành từng dòng riêng"
                               >
                                 <CornerDownLeft className="w-2.5 h-2.5" />
@@ -477,7 +477,7 @@ export const PriceCatalogTab: React.FC = () => {
                           value={p.unit}
                           onChange={(e) => updatePriceItem(p.id, { unit: e.target.value })}
                           placeholder="cái..."
-                          className="w-full min-h-[36px] p-1.5 text-center font-medium text-slate-700 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none"
+                          className="w-full min-h-[36px] p-1.5 text-center font-medium text-slate-700 dark:text-slate-200 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
                         />
                       </td>
 
@@ -491,7 +491,7 @@ export const PriceCatalogTab: React.FC = () => {
                           onChange={(e) =>
                             updatePriceItem(p.id, { cost: parseMoneyInput(e.target.value) })
                           }
-                          className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none"
+                          className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
                         />
                       </td>
 
@@ -500,14 +500,14 @@ export const PriceCatalogTab: React.FC = () => {
                         <DecimalInput
                           value={p.profitFactor}
                           onChange={(val) => updatePriceItem(p.id, { profitFactor: val })}
-                          className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none"
+                          className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
                           placeholder="1,2"
                         />
                       </td>
 
                       {/* Giá bán */}
                       <td className="p-2.5 text-right align-top">
-                        <div className="pt-2 tabular-nums font-bold text-[#0B5D45] text-xs sm:text-[13px]">
+                        <div className="pt-2 tabular-nums font-bold text-[#0B5D45] dark:text-emerald-400 text-xs sm:text-[13px]">
                           {money(p.price)}
                         </div>
                       </td>
@@ -519,7 +519,7 @@ export const PriceCatalogTab: React.FC = () => {
                           value={p.group}
                           onChange={(e) => updatePriceItem(p.id, { group: e.target.value })}
                           placeholder="Nhóm..."
-                          className="w-full min-h-[36px] p-1.5 text-slate-600 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#0B5D45] rounded-lg outline-none"
+                          className="w-full min-h-[36px] p-1.5 text-slate-600 dark:text-slate-300 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none dark:placeholder-slate-400"
                         />
                       </td>
 
@@ -529,7 +529,7 @@ export const PriceCatalogTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => duplicatePriceItem(p.id)}
-                            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+                            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
                             title="Nhân đôi hạng mục"
                           >
                             <Copy className="w-3.5 h-3.5" />
@@ -538,7 +538,7 @@ export const PriceCatalogTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => deletePriceItem(p.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
                             title="Xóa hạng mục"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -554,17 +554,17 @@ export const PriceCatalogTab: React.FC = () => {
         )}
 
         {/* Footer info */}
-        <div className="px-4 py-3.5 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <div className="px-4 py-3.5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="tabular-nums">
-            Hiển thị <strong className="text-slate-800">{filteredPrices.length}</strong> /{' '}
-            <strong className="text-slate-800">{prices.length}</strong> đơn giá trong danh mục.
+            Hiển thị <strong className="text-slate-800 dark:text-slate-100">{filteredPrices.length}</strong> /{' '}
+            <strong className="text-slate-800 dark:text-slate-100">{prices.length}</strong> đơn giá trong danh mục.
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={clearAllPrices}
-              className="text-rose-600 hover:text-rose-700 hover:underline font-semibold"
+              className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:underline font-semibold"
             >
               Xóa toàn bộ đơn giá...
             </button>

@@ -122,17 +122,21 @@ export const AnalysisTab: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Page Header */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0B5D45] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-[#0B5D45] dark:text-emerald-400 flex items-center justify-center shrink-0">
             <BarChart3 className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="font-bold text-base sm:text-lg text-slate-900">
+            <h2 className="font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100">
               Phân tích hiệu quả &amp; Biên lợi nhuận
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Đối chiếu doanh thu thuần báo giá <span className="font-semibold text-slate-700 tabular-nums">{currentQuote.no || 'hiện tại'}</span> với giá vốn nguồn trong danh mục.
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Đối chiếu doanh thu thuần báo giá{' '}
+              <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                {currentQuote.no || 'hiện tại'}
+              </span>{' '}
+              với giá vốn nguồn trong danh mục.
             </p>
           </div>
         </div>
@@ -141,50 +145,50 @@ export const AnalysisTab: React.FC = () => {
       {/* 1. Prominent 4-Card Top KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         {/* KPI 1: Doanh thu thuần */}
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Doanh thu thuần
             </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-[#0B5D45] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D45] dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">
+            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight">
               {money(analysis.revenue)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1.5 tabular-nums flex items-center justify-between gap-2">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums flex items-center justify-between gap-2">
               <span>Giá báo giá: {money(analysis.subtotal)}</span>
               {analysis.discount > 0 && (
-                <span className="text-amber-700 font-semibold">-{money(analysis.discount)}</span>
+                <span className="text-amber-700 dark:text-amber-400 font-semibold">-{money(analysis.discount)}</span>
               )}
             </div>
           </div>
         </div>
 
         {/* KPI 2: Tổng giá vốn */}
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Tổng giá vốn
             </span>
-            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
               <Package className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">
+            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight">
               {money(analysis.costTotal)}
             </div>
             <div className="text-[11px] mt-1.5 tabular-nums">
               {analysis.missingItems.length > 0 ? (
-                <span className="text-amber-700 font-semibold">
+                <span className="text-amber-700 dark:text-amber-400 font-semibold">
                   {analysis.missingItems.length} mục chưa có giá vốn nguồn
                 </span>
               ) : (
-                <span className="text-slate-500">
-                  Lợi nhuận gộp: <strong className="text-slate-700">{money(analysis.estimatedProfit)}</strong> ({analysis.margin.toFixed(1).replace('.', ',')}%)
+                <span className="text-slate-500 dark:text-slate-400">
+                  Lợi nhuận gộp: <strong className="text-slate-700 dark:text-slate-200">{money(analysis.estimatedProfit)}</strong> ({analysis.margin.toFixed(1).replace('.', ',')}%)
                 </span>
               )}
             </div>
@@ -192,34 +196,34 @@ export const AnalysisTab: React.FC = () => {
         </div>
 
         {/* KPI 3: Thuế & Chi phí khác */}
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Thuế &amp; Chi phí khác
             </span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Receipt className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">
+            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight">
               {money(taxAndOtherTotal)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1.5 tabular-nums flex items-center justify-between gap-2">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums flex items-center justify-between gap-2">
               <span>
-                Thuế ({formatDecimalInput(taxRate)}%): <strong className="text-slate-700">{money(analysis.estimatedTax)}</strong>
+                Thuế ({formatDecimalInput(taxRate)}%): <strong className="text-slate-700 dark:text-slate-200">{money(analysis.estimatedTax)}</strong>
               </span>
               <span>Khác: {money(analysis.otherCosts)}</span>
             </div>
           </div>
         </div>
 
-        {/* KPI 4: Lợi nhuận ròng & % Biên lợi nhuận (Semantic color highlight) */}
+        {/* KPI 4: Lợi nhuận ròng & % Biên lợi nhuận */}
         <div
           className={`rounded-xl border shadow-xs p-4 sm:p-5 flex flex-col justify-between ${
             isProfitable
-              ? 'bg-[#0B5D45] border-[#094a37] text-white'
-              : 'bg-rose-700 border-rose-800 text-white'
+              ? 'bg-[#0B5D45] dark:bg-emerald-700 border-[#094a37] dark:border-emerald-600 text-white'
+              : 'bg-rose-700 dark:bg-rose-800 border-rose-800 dark:border-rose-700 text-white'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -230,11 +234,7 @@ export const AnalysisTab: React.FC = () => {
             >
               Lợi nhuận ròng
             </span>
-            <div
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                isProfitable ? 'bg-white/15 text-emerald-100' : 'bg-white/15 text-rose-100'
-              }`}
-            >
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-white/15 text-white">
               {isProfitable ? (
                 <TrendingUp className="w-4 h-4" />
               ) : (
@@ -247,11 +247,7 @@ export const AnalysisTab: React.FC = () => {
               {money(analysis.finalProfit)}
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] tabular-nums">
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-md font-bold ${
-                  isProfitable ? 'bg-white/15 text-white' : 'bg-white/20 text-white'
-                }`}
-              >
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md font-bold bg-white/15 text-white">
                 Biên ròng: {analysis.finalMargin.toFixed(2).replace('.', ',')}%
               </span>
               <span className={isProfitable ? 'text-emerald-100/90' : 'text-rose-100/90'}>
@@ -263,39 +259,39 @@ export const AnalysisTab: React.FC = () => {
       </div>
 
       {/* 2. Analysis Parameters Form & Detailed Sub-metrics */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-[#0B5D45]" />
+          <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-[#0B5D45] dark:text-emerald-400" />
             <span>Thông số tính thuế &amp; Chi phí vận hành</span>
           </h3>
 
-          <div className="flex items-center gap-4 text-xs text-slate-500 tabular-nums flex-wrap">
+          <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 tabular-nums flex-wrap">
             <span>
               Lợi nhuận gộp:{' '}
-              <strong className={analysis.estimatedProfit >= 0 ? 'text-[#0B5D45]' : 'text-rose-600'}>
+              <strong className={analysis.estimatedProfit >= 0 ? 'text-[#0B5D45] dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
                 {money(analysis.estimatedProfit)}
               </strong>
             </span>
             <span>
-              Chiết khấu: <strong className="text-slate-700">{money(analysis.discount)}</strong>
+              Chiết khấu: <strong className="text-slate-700 dark:text-slate-200">{money(analysis.discount)}</strong>
             </span>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
               Cơ sở tính thuế
             </label>
-            <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 min-h-[40px]">
+            <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 min-h-[40px]">
               <button
                 type="button"
                 onClick={() => updateCurrentQuote({ tndnBase: 'profit' })}
                 className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${
                   taxBase === 'profit'
-                    ? 'bg-[#0B5D45] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B5D45] dark:bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Trên lợi nhuận
@@ -305,14 +301,14 @@ export const AnalysisTab: React.FC = () => {
                 onClick={() => updateCurrentQuote({ tndnBase: 'revenue' })}
                 className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${
                   taxBase === 'revenue'
-                    ? 'bg-[#0B5D45] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B5D45] dark:bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Trên doanh thu
               </button>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
               {taxBase === 'revenue'
                 ? 'Tính tỷ lệ thuế trực tiếp trên doanh thu thuần chưa VAT'
                 : 'Tính thuế TNDN trên phần lợi nhuận gộp dương'}
@@ -320,7 +316,7 @@ export const AnalysisTab: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
               {taxBase === 'revenue' ? 'Tỷ lệ thuế trên doanh thu (%)' : 'Thuế TNDN trên lợi nhuận (%)'}
             </label>
             <div className="relative">
@@ -328,13 +324,13 @@ export const AnalysisTab: React.FC = () => {
                 value={currentQuote.tndnRate ?? 20}
                 onChange={(val) => updateCurrentQuote({ tndnRate: Math.max(0, val) })}
                 placeholder={taxBase === 'revenue' ? '2' : '20'}
-                className="w-full min-h-[40px] px-3 py-2 pr-7 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none tabular-nums text-right font-semibold transition"
+                className="w-full min-h-[40px] px-3 py-2 pr-7 text-xs sm:text-sm bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-[#0B5D45] dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-700/10 dark:focus:ring-emerald-500/20 outline-none tabular-nums text-right font-semibold text-slate-900 dark:text-slate-100 transition"
               />
               <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-semibold">
                 %
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
               {taxBase === 'revenue'
                 ? 'Phương pháp trực tiếp (VD: 1%, 1,5%, 2%, 5%)'
                 : 'Mặc định 20% theo thuế suất TNDN phổ thông'}
@@ -342,7 +338,7 @@ export const AnalysisTab: React.FC = () => {
           </div>
 
           <div className="sm:col-span-2 lg:col-span-1">
-            <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
               Chi phí khác (Vận chuyển, bốc xếp, tiếp khách...)
             </label>
             <input
@@ -354,17 +350,17 @@ export const AnalysisTab: React.FC = () => {
                 updateCurrentQuote({ otherCosts: parseMoneyInput(e.target.value) })
               }
               placeholder="0"
-              className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:border-[#0B5D45] focus:ring-2 focus:ring-emerald-700/10 outline-none tabular-nums text-right font-semibold transition"
+              className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-[#0B5D45] dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-700/10 dark:focus:ring-emerald-500/20 outline-none tabular-nums text-right font-semibold text-slate-900 dark:text-slate-100 dark:placeholder-slate-400 transition"
             />
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
               Trừ trực tiếp trước khi tính lợi nhuận ròng cuối cùng
             </p>
           </div>
         </div>
 
         {analysis.missingItems.length > 0 && (
-          <div className="p-3.5 bg-amber-50 border border-amber-200/90 rounded-xl flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/70 rounded-xl flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div>
               <strong>Thiếu giá vốn nguồn: </strong>
               Có <strong className="tabular-nums">{analysis.missingItems.length}</strong> hạng mục chưa tìm thấy trong danh mục giá ({analysis.missingItems.join(', ')}). Chi phí giá vốn các mục này đang tạm tính là 0 đ — hãy bổ sung tại tab <strong>Cập nhật giá</strong>.
@@ -374,27 +370,27 @@ export const AnalysisTab: React.FC = () => {
       </div>
 
       {/* 3. Item-by-item Breakdown Table / Cards */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-3.5 sm:p-4 border-b border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-3">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <PieChart className="w-4 h-4 text-[#0B5D45]" />
-            <h3 className="font-bold text-xs sm:text-sm text-slate-900">
+            <PieChart className="w-4 h-4 text-[#0B5D45] dark:text-emerald-400" />
+            <h3 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
               Chi tiết lợi nhuận từng hạng mục
             </h3>
-            <span className="text-[11px] text-slate-500 tabular-nums hidden sm:inline">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums hidden sm:inline">
               ({analysis.itemDetails.length} mục)
             </span>
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 shrink-0">
+          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('cards')}
               className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
                 viewMode === 'cards'
-                  ? 'bg-[#0B5D45] text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0B5D45] dark:bg-emerald-600 text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -406,8 +402,8 @@ export const AnalysisTab: React.FC = () => {
               onClick={() => setViewMode('table')}
               className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ${
                 viewMode === 'table'
-                  ? 'bg-[#0B5D45] text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0B5D45] dark:bg-emerald-600 text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Table className="w-3.5 h-3.5" />
@@ -417,12 +413,12 @@ export const AnalysisTab: React.FC = () => {
         </div>
 
         {analysis.itemDetails.length === 0 ? (
-          <div className="p-10 text-center text-slate-400 text-xs sm:text-sm">
+          <div className="p-10 text-center text-slate-400 dark:text-slate-500 text-xs sm:text-sm">
             Chưa có hạng mục nào để phân tích. Hãy thêm hạng mục trong tab <strong>Tạo báo giá</strong>.
           </div>
         ) : viewMode === 'cards' ? (
           /* Cards View for Mobile/Tablet */
-          <div className="p-3 sm:p-4 space-y-3 bg-slate-50/60">
+          <div className="p-3 sm:p-4 space-y-3 bg-slate-50/60 dark:bg-slate-950/60">
             {analysis.itemDetails.map((item, idx) => {
               const hasCost = item.unitCost !== null;
               const profit = item.profit;
@@ -430,45 +426,45 @@ export const AnalysisTab: React.FC = () => {
               return (
                 <div
                   key={item.row.id}
-                  className="bg-white border border-slate-200/80 rounded-xl p-3.5 shadow-xs space-y-2.5"
+                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5 shadow-xs space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="w-6 h-6 rounded-md bg-emerald-50 border border-emerald-200/70 text-[#0B5D45] tabular-nums font-bold text-xs flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-[#0B5D45] dark:text-emerald-400 tabular-nums font-bold text-xs flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
-                      <span className="tabular-nums font-semibold text-[#0B5D45] text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/70">
+                      <span className="tabular-nums font-semibold text-[#0B5D45] dark:text-emerald-300 text-xs bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800/60">
                         {item.catalogItem?.code || item.row.code || '—'}
                       </span>
                     </div>
-                    <span className="text-xs text-slate-500 font-medium shrink-0 tabular-nums">
-                      SL: <strong className="text-slate-900">{formatDecimalInput(item.qty)}</strong>{' '}
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-medium shrink-0 tabular-nums">
+                      SL: <strong className="text-slate-900 dark:text-slate-100">{formatDecimalInput(item.qty)}</strong>{' '}
                       {item.row.unit || 'cái'}
                     </span>
                   </div>
 
-                  <h4 className="font-semibold text-xs sm:text-sm text-slate-900">
+                  <h4 className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
                     {item.row.itemName || item.row.name || 'Hạng mục'}
                   </h4>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs">
-                    <div className="bg-slate-50 p-2.5 rounded-lg">
-                      <span className="text-[10px] text-slate-500 block font-semibold uppercase">Giá vốn</span>
-                      <span className="tabular-nums font-semibold text-slate-800 mt-0.5 block">
-                        {hasCost ? money(item.unitCost) : <span className="text-amber-700 font-medium">Chưa có</span>}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-semibold uppercase">Giá vốn</span>
+                      <span className="tabular-nums font-semibold text-slate-800 dark:text-slate-200 mt-0.5 block">
+                        {hasCost ? money(item.unitCost) : <span className="text-amber-700 dark:text-amber-400 font-medium">Chưa có</span>}
                       </span>
                     </div>
 
-                    <div className="bg-slate-50 p-2.5 rounded-lg">
-                      <span className="text-[10px] text-slate-500 block font-semibold uppercase">Chi phí gốc</span>
-                      <span className="tabular-nums font-semibold text-slate-900 mt-0.5 block">
+                    <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-semibold uppercase">Chi phí gốc</span>
+                      <span className="tabular-nums font-semibold text-slate-900 dark:text-slate-100 mt-0.5 block">
                         {hasCost ? money(item.itemCostTotal) : '—'}
                       </span>
                     </div>
 
-                    <div className="bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-200/60">
-                      <span className="text-[10px] text-emerald-800 block font-semibold uppercase">Doanh thu</span>
-                      <span className="tabular-nums font-bold text-slate-900 mt-0.5 block">
+                    <div className="bg-emerald-50/50 dark:bg-emerald-950/30 p-2.5 rounded-lg border border-emerald-200/60 dark:border-emerald-900/60">
+                      <span className="text-[10px] text-emerald-800 dark:text-emerald-400 block font-semibold uppercase">Doanh thu</span>
+                      <span className="tabular-nums font-bold text-slate-900 dark:text-slate-100 mt-0.5 block">
                         {money(item.saleTotal)}
                       </span>
                     </div>
@@ -476,10 +472,10 @@ export const AnalysisTab: React.FC = () => {
                     <div
                       className={`p-2.5 rounded-lg border ${
                         profit === null
-                          ? 'bg-slate-50 border-slate-200 text-slate-500'
+                          ? 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                           : profit >= 0
-                            ? 'bg-emerald-50 border-emerald-200 text-[#0B5D45]'
-                            : 'bg-rose-50 border-rose-200 text-rose-700'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-[#0B5D45] dark:text-emerald-400'
+                            : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-400'
                       }`}
                     >
                       <span className="text-[10px] block font-semibold uppercase opacity-80">Lợi nhuận</span>
@@ -496,8 +492,8 @@ export const AnalysisTab: React.FC = () => {
           /* Table View with Sticky Header */
           <div className="overflow-auto max-h-[65vh] scrollbar-thin">
             <table className="w-full text-left text-xs border-collapse min-w-[740px]">
-              <thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs shadow-[0_1px_0_0_#e2e8f0]">
-                <tr className="text-slate-600 font-bold uppercase text-[10px] tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs shadow-[0_1px_0_0_#e2e8f0] dark:shadow-[0_1px_0_0_#1e293b]">
+                <tr className="text-slate-600 dark:text-slate-200 font-bold uppercase text-[10px] tracking-wider">
                   <th className="p-3 w-12 text-center">STT</th>
                   <th className="p-3 w-24">Mã</th>
                   <th className="p-3 min-w-[200px]">Tên hạng mục</th>
@@ -509,48 +505,48 @@ export const AnalysisTab: React.FC = () => {
                   <th className="p-3 w-28 text-right">Lợi nhuận</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {analysis.itemDetails.map((item, idx) => {
                   const hasCost = item.unitCost !== null;
                   const profit = item.profit;
 
                   return (
-                    <tr key={item.row.id} className="bg-white hover:bg-slate-50/80 transition">
-                      <td className="p-3 text-center text-slate-400 tabular-nums">{idx + 1}</td>
-                      <td className="p-3 tabular-nums font-semibold text-[#0B5D45]">
+                    <tr key={item.row.id} className="bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+                      <td className="p-3 text-center text-slate-400 dark:text-slate-500 tabular-nums">{idx + 1}</td>
+                      <td className="p-3 tabular-nums font-semibold text-[#0B5D45] dark:text-emerald-400">
                         {item.catalogItem?.code || item.row.code || '—'}
                       </td>
-                      <td className="p-3 font-semibold text-slate-800">
+                      <td className="p-3 font-semibold text-slate-800 dark:text-slate-100">
                         {item.row.itemName || item.row.name || 'Hạng mục'}
                       </td>
-                      <td className="p-3 text-center text-slate-600 font-medium">
+                      <td className="p-3 text-center text-slate-600 dark:text-slate-400 font-medium">
                         {item.row.unit || 'cái'}
                       </td>
-                      <td className="p-3 text-right tabular-nums font-semibold text-slate-700">
+                      <td className="p-3 text-right tabular-nums font-semibold text-slate-700 dark:text-slate-300">
                         {formatDecimalInput(item.qty)}
                       </td>
                       <td className="p-3 text-right tabular-nums">
                         {hasCost ? (
-                          <span className="text-slate-700">{money(item.unitCost)}</span>
+                          <span className="text-slate-700 dark:text-slate-300">{money(item.unitCost)}</span>
                         ) : (
-                          <span className="text-amber-700 font-medium">Chưa có</span>
+                          <span className="text-amber-700 dark:text-amber-400 font-medium">Chưa có</span>
                         )}
                       </td>
                       <td className="p-3 text-right tabular-nums">
                         {hasCost ? (
-                          <span className="text-slate-800 font-semibold">{money(item.itemCostTotal)}</span>
+                          <span className="text-slate-800 dark:text-slate-200 font-semibold">{money(item.itemCostTotal)}</span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-400 dark:text-slate-600">—</span>
                         )}
                       </td>
-                      <td className="p-3 text-right tabular-nums font-semibold text-slate-900">
+                      <td className="p-3 text-right tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {money(item.saleTotal)}
                       </td>
                       <td className="p-3 text-right tabular-nums font-bold">
                         {profit === null ? (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-400 dark:text-slate-600">—</span>
                         ) : (
-                          <span className={profit >= 0 ? 'text-[#0B5D45]' : 'text-rose-600'}>
+                          <span className={profit >= 0 ? 'text-[#0B5D45] dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
                             {money(profit)}
                           </span>
                         )}

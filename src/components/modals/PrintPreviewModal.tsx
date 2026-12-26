@@ -89,24 +89,24 @@ export const PrintPreviewModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-slate-900/60 backdrop-blur-xs overflow-hidden animate-in fade-in duration-150 print:hidden"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs overflow-hidden animate-in fade-in duration-150 print:hidden"
       onClick={closePrintPreview}
     >
       {/* Top Control Bar */}
       <div
-        className="w-full bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 py-2.5 flex items-center justify-between text-slate-800 shrink-0 z-10 shadow-xs gap-2"
+        className="w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-100 shrink-0 z-10 shadow-xs gap-2 transition-colors"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[#0B5D45] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/70 text-[#0B5D45] dark:text-emerald-400 flex items-center justify-center shrink-0">
             <Eye className="w-4.5 h-4.5" />
           </div>
           <div className="min-w-0">
-            <h2 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
+            <h2 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">
               Xem trước bản in A4
             </h2>
-            <p className="text-[11px] text-slate-500 truncate">
-              Số: <span className="tabular-nums text-[#0B5D45] font-semibold">{currentQuote.no || 'Chưa đặt số'}</span>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              Số: <span className="tabular-nums text-[#0B5D45] dark:text-emerald-400 font-semibold">{currentQuote.no || 'Chưa đặt số'}</span>
             </p>
           </div>
         </div>
@@ -114,11 +114,11 @@ export const PrintPreviewModal: React.FC = () => {
         {/* Zoom & Action Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
           {/* Zoom Controls */}
-          <div className="flex items-center bg-slate-100 rounded-lg border border-slate-200 p-0.5 text-xs text-slate-700">
+          <div className="flex items-center bg-slate-100 dark:bg-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 text-xs text-slate-700 dark:text-slate-200">
             <button
               type="button"
               onClick={handleZoomOut}
-              className="min-h-[34px] min-w-[32px] flex items-center justify-center hover:text-slate-950 hover:bg-white rounded-md transition"
+              className="min-h-[34px] min-w-[32px] flex items-center justify-center hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-md transition"
               title="Thu nhỏ"
             >
               <ZoomOut className="w-3.5 h-3.5" />
@@ -126,7 +126,7 @@ export const PrintPreviewModal: React.FC = () => {
             <button
               type="button"
               onClick={handleResetZoom}
-              className="min-h-[34px] px-2 tabular-nums text-[11px] font-bold hover:text-slate-950 hover:bg-white rounded-md transition"
+              className="min-h-[34px] px-2 tabular-nums text-[11px] font-bold hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-md transition"
               title="Về tỷ lệ chuẩn 100%"
             >
               {zoom}%
@@ -134,7 +134,7 @@ export const PrintPreviewModal: React.FC = () => {
             <button
               type="button"
               onClick={handleZoomIn}
-              className="min-h-[34px] min-w-[32px] flex items-center justify-center hover:text-slate-950 hover:bg-white rounded-md transition"
+              className="min-h-[34px] min-w-[32px] flex items-center justify-center hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-md transition"
               title="Phóng to"
             >
               <ZoomIn className="w-3.5 h-3.5" />
@@ -142,7 +142,7 @@ export const PrintPreviewModal: React.FC = () => {
             <button
               type="button"
               onClick={handleFitScreen}
-              className="min-h-[34px] px-2 flex items-center gap-1 hover:text-[#0B5D45] hover:bg-white rounded-md text-[11px] font-semibold transition border-l border-slate-200/80 ml-0.5 whitespace-nowrap"
+              className="min-h-[34px] px-2 flex items-center gap-1 hover:text-[#0B5D45] dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-slate-700 rounded-md text-[11px] font-semibold transition border-l border-slate-200/80 dark:border-slate-700 ml-0.5 whitespace-nowrap"
               title="Thu phóng vừa chiều ngang màn hình"
             >
               <Maximize2 className="w-3 h-3" />
@@ -155,10 +155,10 @@ export const PrintPreviewModal: React.FC = () => {
           <button
             type="button"
             onClick={exportQuoteWord}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition active:scale-[0.98] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition active:scale-[0.98] whitespace-nowrap"
             title="Xuất trực tiếp file Word (.docx)"
           >
-            <FileDown className="w-3.5 h-3.5 text-blue-600" />
+            <FileDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span className="hidden sm:inline">Xuất Word</span>
             <span className="sm:hidden">Word</span>
           </button>
@@ -167,7 +167,7 @@ export const PrintPreviewModal: React.FC = () => {
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] active:scale-[0.98] text-white text-xs font-semibold transition shadow-xs whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#0B5D45] hover:bg-[#094a37] dark:bg-emerald-600 dark:hover:bg-emerald-500 active:scale-[0.98] text-white text-xs font-semibold transition shadow-xs whitespace-nowrap"
             title="Mở hộp thoại In hoặc Lưu PDF chuẩn A4"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -179,7 +179,7 @@ export const PrintPreviewModal: React.FC = () => {
           <button
             type="button"
             onClick={closePrintPreview}
-            className="min-h-[40px] min-w-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition"
+            className="min-h-[40px] min-w-[40px] rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition"
             aria-label="Đóng xem trước"
           >
             <X className="w-4 h-4" />
@@ -187,10 +187,10 @@ export const PrintPreviewModal: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Preview Viewport: Subtle gray desk backdrop with crisp real-paper A4 sheet */}
+      {/* Main Preview Viewport: Subtle desk backdrop with crisp real-paper A4 sheet */}
       <div
         ref={viewportRef}
-        className="flex-1 overflow-auto p-3 sm:p-6 md:p-8 bg-slate-200/70"
+        className="flex-1 overflow-auto p-3 sm:p-6 md:p-8 bg-slate-200/70 dark:bg-slate-950/80 transition-colors"
       >
         <div className="min-w-full flex justify-center">
           <div
@@ -213,7 +213,7 @@ export const PrintPreviewModal: React.FC = () => {
                 transformOrigin: 'top left',
                 transition: 'transform 0.15s ease-out',
               }}
-              className="bg-white text-slate-900 shadow-lg p-6 sm:p-10 md:p-12 rounded-[2px] border border-slate-300/70"
+              className="bg-white text-black shadow-lg dark:shadow-2xl p-6 sm:p-10 md:p-12 rounded-[2px] border border-slate-300/70 dark:border-slate-700/80"
             >
               <PrintQuoteView id="modal-preview-content" isPreview={true} className="p-0" />
             </div>

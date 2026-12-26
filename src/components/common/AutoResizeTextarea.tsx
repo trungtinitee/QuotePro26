@@ -42,7 +42,7 @@ export const AutoResizeTextarea: React.FC<AutoResizeTextareaProps> = ({
         resize();
         onInput?.(e);
       }}
-      className={`overflow-hidden resize-y ${className}`}
+      className={`overflow-hidden resize-y dark:placeholder-slate-400 ${className}`}
       style={{ minHeight: `${minHeight}px`, fieldSizing: 'content' as any }}
       {...props}
     />

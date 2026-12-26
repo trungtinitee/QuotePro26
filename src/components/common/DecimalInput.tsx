@@ -54,7 +54,7 @@ export const DecimalInput: React.FC<DecimalInputProps> = ({
       value={text}
       onChange={handleChange}
       onBlur={handleBlur}
-      className={className}
+      className={`dark:placeholder-slate-400 ${className}`}
       placeholder={placeholder}
       {...rest}
     />

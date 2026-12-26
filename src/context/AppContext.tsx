@@ -27,6 +27,7 @@ import { formatDetailMultiline } from '../utils/specFormat';
 
 const STORAGE_KEY = 'quotepro_v1';
 const PRICE_DRAFT_KEY = STORAGE_KEY + '_price_draft';
+const THEME_KEY = 'quotepro_theme';
 
 const defaultCompany: CompanyInfo = {
   name: 'CÔNG TY TNHH TƯ VẤN – ĐẦU TƯ MÔI TRƯỜNG D-V-N',
@@ -189,6 +190,8 @@ export interface NoticeOptions {
 }
 
 interface AppContextValue {
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
   company: CompanyInfo;
@@ -408,6 +411,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     initialStateRef.current = loadInitialStorageState();
   }
   const initial = initialStateRef.current;
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {}
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const [activeTab, setActiveTab] = useState<TabType>('quote');
   const [company, setCompany] = useState<CompanyInfo>(initial.company);
@@ -1663,8 +1690,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addAllMissingPricesFromQuote,
       addMissingPriceFromQuoteRow,
       findCatalogPrice,
+      theme,
+      toggleTheme,
     }),
     [
+      theme,
+      toggleTheme,
       activeTab,
       company,
       updateCompany,

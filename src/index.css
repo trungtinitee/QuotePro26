@@ -1,12 +1,20 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: #f8fafc;
     color: #1e293b;
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark {
+    background-color: #020617;
+    color: #f1f5f9;
+    color-scheme: dark;
   }
 
   button,
@@ -38,6 +46,10 @@ textarea.auto-grow,
   scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
 }
 
+html.dark .scrollbar-thin {
+  scrollbar-color: rgba(100, 116, 139, 0.55) transparent;
+}
+
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -52,16 +64,23 @@ textarea.auto-grow,
   border-radius: 9999px;
 }
 
-/* Print Styles */
+html.dark .scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.55);
+}
+
+/* Print Styles — ALWAYS force pure white paper & black text even when Dark Mode is active */
 @media print {
   @page {
     size: A4 portrait;
     margin: 15mm 15mm 15mm 20mm;
   }
 
-  html, body {
+  html,
+  html.dark,
+  body {
     background: #ffffff !important;
     color: #000000 !important;
+    color-scheme: light !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -146,6 +165,21 @@ textarea.auto-grow,
   tr {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+  }
+
+  tbody.print-keep-group {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  tr.print-heading-row {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  tr.print-allow-split {
+    page-break-inside: auto !important;
+    break-inside: auto !important;
   }
 
   .break-inside-avoid,

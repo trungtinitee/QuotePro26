@@ -34,7 +34,7 @@ const MainLayout: React.FC = () => {
   const shouldMountQuotePrint = activeTab !== 'dossier' || isPrintPreviewOpen || printMode === 'quote';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased transition-colors">
       {/* Top Header */}
       <Header />
 
@@ -58,13 +58,13 @@ const MainLayout: React.FC = () => {
       </main>
 
       {/* Desktop Footer */}
-      <footer className="bg-white border-t border-slate-200/80 py-4 px-6 text-xs text-slate-400 print:hidden hidden md:block">
+      <footer className="bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 py-4 px-6 text-xs text-slate-400 dark:text-slate-500 print:hidden hidden md:block">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-slate-600 font-medium">
-            <Layers className="w-4 h-4 text-[#0B5D45]" />
+          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+            <Layers className="w-4 h-4 text-[#0B5D45] dark:text-emerald-400" />
             <span>QuotePro · Phần mềm quản lý báo giá &amp; hồ sơ kinh tế</span>
           </div>
-          <div className="text-slate-400">
+          <div className="text-slate-400 dark:text-slate-500">
             Dữ liệu được lưu trữ cục bộ an toàn trên trình duyệt (Local Storage).
           </div>
         </div>
@@ -73,7 +73,7 @@ const MainLayout: React.FC = () => {
       {/* Mobile Bottom Navigation Taskbar */}
       <nav
         aria-label="Điều hướng di động"
-        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl rounded-2xl p-1.5 z-40 flex items-center justify-around print:hidden mb-[env(safe-area-inset-bottom,0px)]"
+        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-xl rounded-2xl p-1.5 z-40 flex items-center justify-around print:hidden mb-[env(safe-area-inset-bottom,0px)]"
       >
         {mobileNavItems.map((item) => {
           const active = activeTab === item.id;
@@ -84,14 +84,14 @@ const MainLayout: React.FC = () => {
               onClick={() => setActiveTab(item.id)}
               className={`flex-1 min-h-[48px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all duration-150 active:scale-95 ${
                 active
-                  ? 'bg-[#0B5D45] text-white font-semibold shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 font-medium'
+                  ? 'bg-[#0B5D45] dark:bg-emerald-600 text-white font-semibold shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 font-medium'
               }`}
             >
-              <div className={active ? 'text-emerald-100' : 'text-slate-400'}>
+              <div className={active ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'}>
                 {item.icon}
               </div>
-              <span className={`text-[10px] mt-0.5 whitespace-nowrap ${active ? 'text-white' : 'text-slate-600'}`}>
+              <span className={`text-[10px] mt-0.5 whitespace-nowrap ${active ? 'text-white' : 'text-slate-600 dark:text-slate-300'}`}>
                 {item.label}
               </span>
             </button>

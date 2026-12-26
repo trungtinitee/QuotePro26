@@ -18,19 +18,19 @@ export const Toast: React.FC = () => {
             key={toast.id}
             className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl shadow-lg border backdrop-blur-sm transition-all duration-200 animate-in slide-in-from-top-2 ${
               isError
-                ? 'bg-white border-rose-200 text-rose-900 border-l-4 border-l-rose-500'
+                ? 'bg-white dark:bg-slate-900 border-rose-200 dark:border-rose-800/80 text-rose-900 dark:text-rose-200'
                 : isInfo
-                ? 'bg-white border-blue-200 text-blue-900 border-l-4 border-l-blue-500'
-                : 'bg-white border-emerald-200 text-emerald-950 border-l-4 border-l-emerald-600'
+                ? 'bg-white dark:bg-slate-900 border-blue-200 dark:border-blue-800/80 text-blue-900 dark:text-blue-200'
+                : 'bg-white dark:bg-slate-900 border-emerald-200 dark:border-emerald-800/80 text-emerald-950 dark:text-emerald-200'
             }`}
           >
             <div className="shrink-0 mt-0.5">
               {isError ? (
-                <AlertCircle className="w-4 h-4 text-rose-500" />
+                <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
               ) : isInfo ? (
-                <Info className="w-4 h-4 text-blue-500" />
+                <Info className="w-4 h-4 text-blue-500 dark:text-blue-400" />
               ) : (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               )}
             </div>
 
@@ -41,7 +41,7 @@ export const Toast: React.FC = () => {
             <button
               type="button"
               onClick={() => removeToast(toast.id)}
-              className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition"
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded transition"
               aria-label="Đóng thông báo"
             >
               <X className="w-3.5 h-3.5" />
