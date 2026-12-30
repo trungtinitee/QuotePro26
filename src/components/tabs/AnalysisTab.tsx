@@ -12,9 +12,11 @@ import {
   LayoutGrid,
   Wallet,
   Package,
+  Layers,
 } from 'lucide-react';
 import {
   money,
+  moneyPlain,
   formatDecimalInput,
   formatMoneyInput,
   parseMoneyInput,
@@ -37,6 +39,10 @@ export const AnalysisTab: React.FC = () => {
   const analysis = useMemo(() => {
     let subtotal = 0;
     let costTotal = 0;
+    let totalMaterialCost = 0;
+    let totalLaborCost = 0;
+    let totalMachineCost = 0;
+    let totalUnallocatedCost = 0;
     const missingItems: string[] = [];
 
     const itemDetails = items.map((r, i) => {
@@ -46,14 +52,55 @@ export const AnalysisTab: React.FC = () => {
       subtotal += saleTotal;
 
       const cat = findCatalogPrice(r);
-      const hasCost = cat && Number.isFinite(Number(cat.cost)) && Number(cat.cost) >= 0;
-      const unitCost = hasCost ? Number(cat!.cost) : null;
+      const rowM = Number(r.costMaterial) || 0;
+      const rowL = Number(r.costLabor) || 0;
+      const rowMc = Number(r.costMachine) || 0;
+      const rowHasBreakdown = rowM > 0 || rowL > 0 || rowMc > 0;
+
+      const catM = Number(cat?.costMaterial) || 0;
+      const catL = Number(cat?.costLabor) || 0;
+      const catMc = Number(cat?.costMachine) || 0;
+      const catHasBreakdown = catM > 0 || catL > 0 || catMc > 0;
+
+      const hasBreakdown = rowHasBreakdown || catHasBreakdown;
+      const costMaterial = rowHasBreakdown ? rowM : catHasBreakdown ? catM : 0;
+      const costLabor = rowHasBreakdown ? rowL : catHasBreakdown ? catL : 0;
+      const costMachine = rowHasBreakdown ? rowMc : catHasBreakdown ? catMc : 0;
+      const breakdownUnitSum = costMaterial + costLabor + costMachine;
+
+      const catHasCost = Boolean(cat && Number.isFinite(Number(cat.cost)) && Number(cat.cost) >= 0);
+      let unitCost: number | null = null;
+      if (rowHasBreakdown) {
+        unitCost = breakdownUnitSum;
+      } else if (catHasCost) {
+        unitCost = catHasBreakdown ? Math.max(Number(cat!.cost), breakdownUnitSum) : Number(cat!.cost);
+      } else if (catHasBreakdown) {
+        unitCost = breakdownUnitSum;
+      }
+
       const itemCostTotal = unitCost !== null ? unitCost * qty : 0;
       costTotal += itemCostTotal;
 
+      if (unitCost !== null) {
+        if (hasBreakdown) {
+          const mTotal = costMaterial * qty;
+          const lTotal = costLabor * qty;
+          const mcTotal = costMachine * qty;
+          totalMaterialCost += mTotal;
+          totalLaborCost += lTotal;
+          totalMachineCost += mcTotal;
+          const residual = itemCostTotal - (mTotal + lTotal + mcTotal);
+          if (residual > 0.01) {
+            totalUnallocatedCost += residual;
+          }
+        } else {
+          totalUnallocatedCost += itemCostTotal;
+        }
+      }
+
       const profit = unitCost !== null ? (salePrice - unitCost) * qty : null;
 
-      if (!cat) {
+      if (!cat && !rowHasBreakdown) {
         missingItems.push(r.itemName || r.name || `Hạng mục #${i + 1}`);
       }
 
@@ -66,6 +113,10 @@ export const AnalysisTab: React.FC = () => {
         unitCost,
         itemCostTotal,
         profit,
+        hasBreakdown,
+        costMaterial,
+        costLabor,
+        costMachine,
       };
     });
 
@@ -96,6 +147,10 @@ export const AnalysisTab: React.FC = () => {
       discount,
       revenue,
       costTotal,
+      totalMaterialCost,
+      totalLaborCost,
+      totalMachineCost,
+      totalUnallocatedCost,
       estimatedProfit,
       estimatedTax,
       otherCosts,
@@ -255,6 +310,136 @@ export const AnalysisTab: React.FC = () => {
               </span>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* 1.5. Detailed Cost Structure Breakdown */}
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-[#0B5D45] dark:text-emerald-400 shrink-0" />
+            <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+              Cơ cấu Giá vốn chi tiết
+            </h3>
+          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            Tổng giá vốn:{' '}
+            <strong className="text-slate-900 dark:text-slate-100">{money(analysis.costTotal)}</strong>
+          </span>
+        </div>
+
+        {/* Visual Proportion Bar */}
+        {analysis.costTotal > 0 && (
+          <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+            {analysis.totalMaterialCost > 0 && (
+              <div
+                className="bg-emerald-600 dark:bg-emerald-500 h-full transition-all"
+                style={{ width: `${(analysis.totalMaterialCost / analysis.costTotal) * 100}%` }}
+                title={`Vật tư: ${((analysis.totalMaterialCost / analysis.costTotal) * 100).toFixed(1)}%`}
+              />
+            )}
+            {analysis.totalLaborCost > 0 && (
+              <div
+                className="bg-sky-600 dark:bg-sky-500 h-full transition-all"
+                style={{ width: `${(analysis.totalLaborCost / analysis.costTotal) * 100}%` }}
+                title={`Nhân công: ${((analysis.totalLaborCost / analysis.costTotal) * 100).toFixed(1)}%`}
+              />
+            )}
+            {analysis.totalMachineCost > 0 && (
+              <div
+                className="bg-amber-500 dark:bg-amber-400 h-full transition-all"
+                style={{ width: `${(analysis.totalMachineCost / analysis.costTotal) * 100}%` }}
+                title={`Máy: ${((analysis.totalMachineCost / analysis.costTotal) * 100).toFixed(1)}%`}
+              />
+            )}
+            {analysis.totalUnallocatedCost > 0 && (
+              <div
+                className="bg-slate-400 dark:bg-slate-600 h-full transition-all"
+                style={{ width: `${(analysis.totalUnallocatedCost / analysis.costTotal) * 100}%` }}
+                title={`Giá vốn gộp (chưa tách): ${((analysis.totalUnallocatedCost / analysis.costTotal) * 100).toFixed(1)}%`}
+              />
+            )}
+          </div>
+        )}
+
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 ${
+            analysis.totalUnallocatedCost > 0 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          } gap-3`}
+        >
+          {/* Tổng Vật tư */}
+          <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+                <span>Tổng Vật tư</span>
+              </span>
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                {analysis.costTotal > 0
+                  ? `${((analysis.totalMaterialCost / analysis.costTotal) * 100).toFixed(1).replace('.', ',')}%`
+                  : '0,0%'}
+              </span>
+            </div>
+            <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+              {money(analysis.totalMaterialCost)}
+            </div>
+          </div>
+
+          {/* Tổng Nhân công */}
+          <div className="p-3 rounded-xl bg-sky-50/50 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-900/60">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-sky-900 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-sky-600 dark:bg-sky-400 shrink-0" />
+                <span>Tổng Nhân công</span>
+              </span>
+              <span className="text-[11px] font-bold text-sky-700 dark:text-sky-400 tabular-nums">
+                {analysis.costTotal > 0
+                  ? `${((analysis.totalLaborCost / analysis.costTotal) * 100).toFixed(1).replace('.', ',')}%`
+                  : '0,0%'}
+              </span>
+            </div>
+            <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+              {money(analysis.totalLaborCost)}
+            </div>
+          </div>
+
+          {/* Tổng Máy */}
+          <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/60">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0" />
+                <span>Tổng Máy</span>
+              </span>
+              <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                {analysis.costTotal > 0
+                  ? `${((analysis.totalMachineCost / analysis.costTotal) * 100).toFixed(1).replace('.', ',')}%`
+                  : '0,0%'}
+              </span>
+            </div>
+            <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+              {money(analysis.totalMachineCost)}
+            </div>
+          </div>
+
+          {/* Giá vốn gộp (chưa tách) */}
+          {analysis.totalUnallocatedCost > 0 && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
+                  <span>Giá vốn gộp (chưa tách)</span>
+                </span>
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 tabular-nums">
+                  {analysis.costTotal > 0
+                    ? `${((analysis.totalUnallocatedCost / analysis.costTotal) * 100).toFixed(1).replace('.', ',')}%`
+                    : '0,0%'}
+                </span>
+              </div>
+              <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+                {money(analysis.totalUnallocatedCost)}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -453,6 +638,17 @@ export const AnalysisTab: React.FC = () => {
                       <span className="tabular-nums font-semibold text-slate-800 dark:text-slate-200 mt-0.5 block">
                         {hasCost ? money(item.unitCost) : <span className="text-amber-700 dark:text-amber-400 font-medium">Chưa có</span>}
                       </span>
+                      {item.hasBreakdown && (
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 block leading-snug">
+                          {[
+                            item.costMaterial > 0 && `VT: ${moneyPlain(item.costMaterial)}`,
+                            item.costLabor > 0 && `NC: ${moneyPlain(item.costLabor)}`,
+                            item.costMachine > 0 && `M: ${moneyPlain(item.costMachine)}`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )}
                     </div>
 
                     <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg">
@@ -527,7 +723,20 @@ export const AnalysisTab: React.FC = () => {
                       </td>
                       <td className="p-3 text-right tabular-nums">
                         {hasCost ? (
-                          <span className="text-slate-700 dark:text-slate-300">{money(item.unitCost)}</span>
+                          <div>
+                            <span className="text-slate-700 dark:text-slate-300 font-medium">{money(item.unitCost)}</span>
+                            {item.hasBreakdown && (
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal mt-0.5 leading-snug whitespace-nowrap">
+                                {[
+                                  item.costMaterial > 0 && `VT: ${moneyPlain(item.costMaterial)}`,
+                                  item.costLabor > 0 && `NC: ${moneyPlain(item.costLabor)}`,
+                                  item.costMachine > 0 && `M: ${moneyPlain(item.costMachine)}`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-amber-700 dark:text-amber-400 font-medium">Chưa có</span>
                         )}

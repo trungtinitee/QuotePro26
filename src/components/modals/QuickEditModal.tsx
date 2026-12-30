@@ -55,6 +55,9 @@ export const QuickEditModal: React.FC = () => {
   const [detail, setDetail] = useState('');
   const [unit, setUnit] = useState('');
   const [costStr, setCostStr] = useState('');
+  const [materialStr, setMaterialStr] = useState('');
+  const [laborStr, setLaborStr] = useState('');
+  const [machineStr, setMachineStr] = useState('');
   const [factorStr, setFactorStr] = useState('');
   const [group, setGroup] = useState('');
 
@@ -67,14 +70,64 @@ export const QuickEditModal: React.FC = () => {
       setCostStr(formatMoneyInput(catalogItem ? catalogItem.cost : currentRow.cost || 0));
       setFactorStr(formatDecimalInput(catalogItem ? catalogItem.profitFactor : currentRow.profitFactor || 1.25));
       setGroup(catalogItem?.group || currentRow.group || 'Chung');
+
+      const rowHasBreakdown =
+        (Number(currentRow.costMaterial) || 0) > 0 ||
+        (Number(currentRow.costLabor) || 0) > 0 ||
+        (Number(currentRow.costMachine) || 0) > 0;
+      const catHasBreakdown =
+        (Number(catalogItem?.costMaterial) || 0) > 0 ||
+        (Number(catalogItem?.costLabor) || 0) > 0 ||
+        (Number(catalogItem?.costMachine) || 0) > 0;
+
+      const source = catHasBreakdown ? catalogItem : rowHasBreakdown ? currentRow : null;
+      if (source) {
+        const m = Number(source.costMaterial) || 0;
+        const l = Number(source.costLabor) || 0;
+        const mc = Number(source.costMachine) || 0;
+        setMaterialStr(m > 0 ? formatMoneyInput(m) : '');
+        setLaborStr(l > 0 ? formatMoneyInput(l) : '');
+        setMachineStr(mc > 0 ? formatMoneyInput(mc) : '');
+      } else {
+        setMaterialStr('');
+        setLaborStr('');
+        setMachineStr('');
+      }
     }
   }, [currentRow, catalogItem]);
 
   if (!activeQuickEditRowId || !currentRow) return null;
 
   const cost = parseMoneyInput(costStr);
+  const costMaterialVal = parseMoneyInput(materialStr);
+  const costLaborVal = parseMoneyInput(laborStr);
+  const costMachineVal = parseMoneyInput(machineStr);
+  const hasAnyBreakdown = costMaterialVal > 0 || costLaborVal > 0 || costMachineVal > 0;
   const factor = parseDecimalInput(factorStr);
   const calculatedSellingPrice = Math.round(cost * factor);
+
+  const handleDirectCostChange = (value: string) => {
+    setCostStr(value);
+    setMaterialStr('');
+    setLaborStr('');
+    setMachineStr('');
+  };
+
+  const handleBreakdownChange = (field: 'material' | 'labor' | 'machine', value: string) => {
+    const nextMaterialStr = field === 'material' ? value : materialStr;
+    const nextLaborStr = field === 'labor' ? value : laborStr;
+    const nextMachineStr = field === 'machine' ? value : machineStr;
+
+    if (field === 'material') setMaterialStr(value);
+    if (field === 'labor') setLaborStr(value);
+    if (field === 'machine') setMachineStr(value);
+
+    const sum =
+      parseMoneyInput(nextMaterialStr) +
+      parseMoneyInput(nextLaborStr) +
+      parseMoneyInput(nextMachineStr);
+    setCostStr(formatMoneyInput(sum));
+  };
 
   const handleApply = (action: 'update' | 'updateAll' | 'create') => {
     applyQuickEdit(action, {
@@ -82,6 +135,9 @@ export const QuickEditModal: React.FC = () => {
       detail,
       unit,
       cost,
+      costMaterial: hasAnyBreakdown ? costMaterialVal : undefined,
+      costLabor: hasAnyBreakdown ? costLaborVal : undefined,
+      costMachine: hasAnyBreakdown ? costMachineVal : undefined,
       profitFactor: factor,
       price: calculatedSellingPrice,
       group,
@@ -201,7 +257,7 @@ export const QuickEditModal: React.FC = () => {
                 inputMode="decimal"
                 value={costStr}
                 onInput={(e) => formatMoneyLive(e.currentTarget)}
-                onChange={(e) => setCostStr(e.target.value)}
+                onChange={(e) => handleDirectCostChange(e.target.value)}
                 placeholder="0"
                 className="w-full px-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 dark:placeholder-slate-400 focus:border-emerald-600 dark:focus:border-emerald-500 outline-none transition font-mono tabular-nums text-right font-medium"
               />
@@ -233,6 +289,66 @@ export const QuickEditModal: React.FC = () => {
                 placeholder="Thiết bị, Dịch vụ..."
                 className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 dark:placeholder-slate-400 focus:border-emerald-600 dark:focus:border-emerald-500 outline-none transition"
               />
+            </div>
+          </div>
+
+          {/* Detailed 3-part Cost Breakdown (Material / Labor / Machine) */}
+          <div className="p-3 bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 rounded-xl space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                Tách chi tiết Giá vốn (tùy chọn)
+              </span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                {hasAnyBreakdown
+                  ? `Tổng tách: ${money(costMaterialVal + costLaborVal + costMachineVal)}`
+                  : 'Nhập để tự cộng vào Giá vốn'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                  Vật tư (đ)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={materialStr}
+                  onInput={(e) => formatMoneyLive(e.currentTarget)}
+                  onChange={(e) => handleBreakdownChange('material', e.target.value)}
+                  placeholder="0"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 dark:placeholder-slate-400 focus:border-emerald-600 dark:focus:border-emerald-500 outline-none transition font-mono tabular-nums text-right font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                  Nhân công (đ)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={laborStr}
+                  onInput={(e) => formatMoneyLive(e.currentTarget)}
+                  onChange={(e) => handleBreakdownChange('labor', e.target.value)}
+                  placeholder="0"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 dark:placeholder-slate-400 focus:border-emerald-600 dark:focus:border-emerald-500 outline-none transition font-mono tabular-nums text-right font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                  Máy (đ)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={machineStr}
+                  onInput={(e) => formatMoneyLive(e.currentTarget)}
+                  onChange={(e) => handleBreakdownChange('machine', e.target.value)}
+                  placeholder="0"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 dark:placeholder-slate-400 focus:border-emerald-600 dark:focus:border-emerald-500 outline-none transition font-mono tabular-nums text-right font-medium"
+                />
+              </div>
             </div>
           </div>
 

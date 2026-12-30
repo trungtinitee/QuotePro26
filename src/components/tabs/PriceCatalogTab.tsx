@@ -18,13 +18,17 @@ import {
   LayoutGrid,
   CornerDownLeft,
   Filter,
+  ChevronDown,
+  Layers,
 } from 'lucide-react';
 import {
   money,
+  moneyPlain,
   formatMoneyInput,
   parseMoneyInput,
   formatMoneyLive,
 } from '../../utils/currency';
+import { PriceItem } from '../../types';
 import { searchKeywordsMatch } from '../../utils/id';
 import { formatDetailMultiline } from '../../utils/specFormat';
 
@@ -45,6 +49,47 @@ export const PriceCatalogTab: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [catalogViewMode, setCatalogViewMode] = useResponsiveViewMode();
+  const [expandedBreakdownIds, setExpandedBreakdownIds] = useState<Record<string, boolean>>({});
+
+  const toggleBreakdownRow = (id: string) => {
+    setExpandedBreakdownIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleDirectCostUpdate = (id: string, value: number) => {
+    updatePriceItem(id, {
+      cost: value,
+      costMaterial: undefined,
+      costLabor: undefined,
+      costMachine: undefined,
+    });
+  };
+
+  const handleBreakdownPartUpdate = (
+    p: PriceItem,
+    field: 'costMaterial' | 'costLabor' | 'costMachine',
+    value: number
+  ) => {
+    const nextMaterial = field === 'costMaterial' ? value : Number(p.costMaterial) || 0;
+    const nextLabor = field === 'costLabor' ? value : Number(p.costLabor) || 0;
+    const nextMachine = field === 'costMachine' ? value : Number(p.costMachine) || 0;
+    const hasAny = nextMaterial > 0 || nextLabor > 0 || nextMachine > 0;
+    const nextCost = nextMaterial + nextLabor + nextMachine;
+
+    updatePriceItem(p.id, {
+      costMaterial: hasAny ? nextMaterial : undefined,
+      costLabor: hasAny ? nextLabor : undefined,
+      costMachine: hasAny ? nextMachine : undefined,
+      cost: nextCost,
+    });
+  };
+
+  const formatBreakdownSummary = (p: PriceItem) => {
+    const parts: string[] = [];
+    if ((Number(p.costMaterial) || 0) > 0) parts.push(`VT: ${moneyPlain(p.costMaterial)}`);
+    if ((Number(p.costLabor) || 0) > 0) parts.push(`NC: ${moneyPlain(p.costLabor)}`);
+    if ((Number(p.costMachine) || 0) > 0) parts.push(`M: ${moneyPlain(p.costMachine)}`);
+    return parts.join(' · ');
+  };
 
   const groups = useMemo(() => {
     const set = new Set<string>();
@@ -367,7 +412,7 @@ export const PriceCatalogTab: React.FC = () => {
                         value={formatMoneyInput(p.cost)}
                         onInput={(e) => formatMoneyLive(e.currentTarget)}
                         onChange={(e) =>
-                          updatePriceItem(p.id, { cost: parseMoneyInput(e.target.value) })
+                          handleDirectCostUpdate(p.id, parseMoneyInput(e.target.value))
                         }
                         className="w-full min-h-[40px] text-right p-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-800 focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-semibold text-slate-900 dark:text-slate-100"
                       />
@@ -392,6 +437,69 @@ export const PriceCatalogTab: React.FC = () => {
                       <span className="tabular-nums font-extrabold text-xs sm:text-sm text-[#0B5D45] dark:text-emerald-400 text-right mt-0.5">
                         {money(p.price)}
                       </span>
+                    </div>
+                  </div>
+
+                  {/* Compact 3-part Cost Breakdown in Cards View */}
+                  <div className="bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 rounded-lg p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <span className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <Layers className="w-3 h-3 text-[#0B5D45] dark:text-emerald-400" />
+                        <span>Tách giá vốn (tùy chọn)</span>
+                      </span>
+                      <span className="text-slate-400 dark:text-slate-500">
+                        Vật tư + Nhân công + Máy = Giá vốn
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5 text-right">
+                          Vật tư (đ)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={p.costMaterial ? formatMoneyInput(p.costMaterial) : ''}
+                          onInput={(e) => formatMoneyLive(e.currentTarget)}
+                          onChange={(e) =>
+                            handleBreakdownPartUpdate(p, 'costMaterial', parseMoneyInput(e.target.value))
+                          }
+                          placeholder="0"
+                          className="w-full min-h-[34px] text-right px-2 py-1 text-xs bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-md focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-medium text-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5 text-right">
+                          Nhân công (đ)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={p.costLabor ? formatMoneyInput(p.costLabor) : ''}
+                          onInput={(e) => formatMoneyLive(e.currentTarget)}
+                          onChange={(e) =>
+                            handleBreakdownPartUpdate(p, 'costLabor', parseMoneyInput(e.target.value))
+                          }
+                          placeholder="0"
+                          className="w-full min-h-[34px] text-right px-2 py-1 text-xs bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-md focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-medium text-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5 text-right">
+                          Máy (đ)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={p.costMachine ? formatMoneyInput(p.costMachine) : ''}
+                          onInput={(e) => formatMoneyLive(e.currentTarget)}
+                          onChange={(e) =>
+                            handleBreakdownPartUpdate(p, 'costMachine', parseMoneyInput(e.target.value))
+                          }
+                          placeholder="0"
+                          className="w-full min-h-[34px] text-right px-2 py-1 text-xs bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-md focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-medium text-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -419,133 +527,234 @@ export const PriceCatalogTab: React.FC = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredPrices.map((p) => {
                   const canSplitSpec = Boolean(p.detail && /(?:^|\s)\+\s+/.test(p.detail));
+                  const breakdownSummary = formatBreakdownSummary(p);
+                  const isBreakdownExpanded = !!expandedBreakdownIds[p.id];
 
                   return (
-                    <tr key={p.id} className="bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
-                      {/* Mã */}
-                      <td className="p-2.5 align-top">
-                        <input
-                          type="text"
-                          value={p.code}
-                          readOnly
-                          className="w-full min-h-[36px] p-1 tabular-nums font-bold text-[#0B5D45] dark:text-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 rounded-lg text-xs text-center cursor-not-allowed"
-                          title="Mã tự động do hệ thống cấp"
-                        />
-                      </td>
-
-                      {/* Tên */}
-                      <td className="p-2.5 align-top">
-                        <input
-                          type="text"
-                          value={p.name}
-                          onChange={(e) => updatePriceItem(p.id, { name: e.target.value })}
-                          placeholder="Tên hạng mục..."
-                          className="w-full min-h-[36px] p-1.5 font-semibold text-slate-900 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none dark:placeholder-slate-400"
-                        />
-                      </td>
-
-                      {/* Chi tiết */}
-                      <td className="p-2.5 align-top">
-                        <div className="space-y-1">
-                          <AutoResizeTextarea
-                            value={p.detail}
-                            onChange={(e) => updatePriceItem(p.id, { detail: e.target.value })}
-                            placeholder="Mô tả kỹ thuật, xuất xứ..."
-                            className="w-full p-1.5 text-slate-600 dark:text-slate-300 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none text-xs leading-relaxed auto-grow item-detail-textarea"
-                            minHeight={30}
+                    <React.Fragment key={p.id}>
+                      <tr className="bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+                        {/* Mã */}
+                        <td className="p-2.5 align-top">
+                          <input
+                            type="text"
+                            value={p.code}
+                            readOnly
+                            className="w-full min-h-[36px] p-1 tabular-nums font-bold text-[#0B5D45] dark:text-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 rounded-lg text-xs text-center cursor-not-allowed"
+                            title="Mã tự động do hệ thống cấp"
                           />
-                          {canSplitSpec && (
-                            <div className="flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => updatePriceItem(p.id, { detail: formatDetailMultiline(p.detail) })}
-                                className="inline-flex items-center gap-1 text-[10px] text-[#0B5D45] dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/80 dark:border-emerald-800/70 px-2 py-0.5 rounded-md font-semibold transition"
-                                title="Tự động tách các mục '+' thành từng dòng riêng"
-                              >
-                                <CornerDownLeft className="w-2.5 h-2.5" />
-                                <span>Tách dòng (+)</span>
-                              </button>
+                        </td>
+
+                        {/* Tên */}
+                        <td className="p-2.5 align-top">
+                          <input
+                            type="text"
+                            value={p.name}
+                            onChange={(e) => updatePriceItem(p.id, { name: e.target.value })}
+                            placeholder="Tên hạng mục..."
+                            className="w-full min-h-[36px] p-1.5 font-semibold text-slate-900 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none dark:placeholder-slate-400"
+                          />
+                        </td>
+
+                        {/* Chi tiết */}
+                        <td className="p-2.5 align-top">
+                          <div className="space-y-1">
+                            <AutoResizeTextarea
+                              value={p.detail}
+                              onChange={(e) => updatePriceItem(p.id, { detail: e.target.value })}
+                              placeholder="Mô tả kỹ thuật, xuất xứ..."
+                              className="w-full p-1.5 text-slate-600 dark:text-slate-300 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none text-xs leading-relaxed auto-grow item-detail-textarea"
+                              minHeight={30}
+                            />
+                            {canSplitSpec && (
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => updatePriceItem(p.id, { detail: formatDetailMultiline(p.detail) })}
+                                  className="inline-flex items-center gap-1 text-[10px] text-[#0B5D45] dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/80 dark:border-emerald-800/70 px-2 py-0.5 rounded-md font-semibold transition"
+                                  title="Tự động tách các mục '+' thành từng dòng riêng"
+                                >
+                                  <CornerDownLeft className="w-2.5 h-2.5" />
+                                  <span>Tách dòng (+)</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* ĐVT */}
+                        <td className="p-2.5 text-center align-top">
+                          <input
+                            type="text"
+                            value={p.unit}
+                            onChange={(e) => updatePriceItem(p.id, { unit: e.target.value })}
+                            placeholder="cái..."
+                            className="w-full min-h-[36px] p-1.5 text-center font-medium text-slate-700 dark:text-slate-200 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
+                          />
+                        </td>
+
+                        {/* Giá vốn + nút mở rộng tách 3 phần */}
+                        <td className="p-2.5 text-right align-top">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={formatMoneyInput(p.cost)}
+                            onInput={(e) => formatMoneyLive(e.currentTarget)}
+                            onChange={(e) =>
+                              handleDirectCostUpdate(p.id, parseMoneyInput(e.target.value))
+                            }
+                            className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
+                          />
+                          <div className="mt-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => toggleBreakdownRow(p.id)}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold transition ${
+                                isBreakdownExpanded || breakdownSummary
+                                  ? 'text-[#0B5D45] dark:text-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/50 hover:bg-emerald-100/80 dark:hover:bg-emerald-950'
+                                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              }`}
+                              title={
+                                breakdownSummary
+                                  ? `${breakdownSummary} (Nhấn để chỉnh sửa chi tiết VT/NC/M)`
+                                  : 'Tách giá vốn thành Vật tư, Nhân công, Máy'
+                              }
+                            >
+                              <Layers className="w-2.5 h-2.5" />
+                              <span>{breakdownSummary ? 'VT/NC/M' : 'Tách vốn'}</span>
+                              <ChevronDown
+                                className={`w-2.5 h-2.5 transition-transform ${
+                                  isBreakdownExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+                          {breakdownSummary && !isBreakdownExpanded && (
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 leading-tight text-right">
+                              {breakdownSummary}
                             </div>
                           )}
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* ĐVT */}
-                      <td className="p-2.5 text-center align-top">
-                        <input
-                          type="text"
-                          value={p.unit}
-                          onChange={(e) => updatePriceItem(p.id, { unit: e.target.value })}
-                          placeholder="cái..."
-                          className="w-full min-h-[36px] p-1.5 text-center font-medium text-slate-700 dark:text-slate-200 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
-                        />
-                      </td>
+                        {/* Hệ số */}
+                        <td className="p-2.5 text-right align-top">
+                          <DecimalInput
+                            value={p.profitFactor}
+                            onChange={(val) => updatePriceItem(p.id, { profitFactor: val })}
+                            className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
+                            placeholder="1,2"
+                          />
+                        </td>
 
-                      {/* Giá vốn */}
-                      <td className="p-2.5 text-right align-top">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={formatMoneyInput(p.cost)}
-                          onInput={(e) => formatMoneyLive(e.currentTarget)}
-                          onChange={(e) =>
-                            updatePriceItem(p.id, { cost: parseMoneyInput(e.target.value) })
-                          }
-                          className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
-                        />
-                      </td>
+                        {/* Giá bán */}
+                        <td className="p-2.5 text-right align-top">
+                          <div className="pt-2 tabular-nums font-bold text-[#0B5D45] dark:text-emerald-400 text-xs sm:text-[13px]">
+                            {money(p.price)}
+                          </div>
+                        </td>
 
-                      {/* Hệ số */}
-                      <td className="p-2.5 text-right align-top">
-                        <DecimalInput
-                          value={p.profitFactor}
-                          onChange={(val) => updatePriceItem(p.id, { profitFactor: val })}
-                          className="w-full min-h-[36px] p-1.5 text-right tabular-nums font-semibold text-slate-800 dark:text-slate-100 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none"
-                          placeholder="1,2"
-                        />
-                      </td>
+                        {/* Nhóm */}
+                        <td className="p-2.5 align-top">
+                          <input
+                            type="text"
+                            value={p.group}
+                            onChange={(e) => updatePriceItem(p.id, { group: e.target.value })}
+                            placeholder="Nhóm..."
+                            className="w-full min-h-[36px] p-1.5 text-slate-600 dark:text-slate-300 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none dark:placeholder-slate-400"
+                          />
+                        </td>
 
-                      {/* Giá bán */}
-                      <td className="p-2.5 text-right align-top">
-                        <div className="pt-2 tabular-nums font-bold text-[#0B5D45] dark:text-emerald-400 text-xs sm:text-[13px]">
-                          {money(p.price)}
-                        </div>
-                      </td>
+                        {/* Actions */}
+                        <td className="p-2.5 text-center align-top">
+                          <div className="flex items-center justify-center gap-1 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => duplicatePriceItem(p.id)}
+                              className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+                              title="Nhân đôi hạng mục"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
 
-                      {/* Nhóm */}
-                      <td className="p-2.5 align-top">
-                        <input
-                          type="text"
-                          value={p.group}
-                          onChange={(e) => updatePriceItem(p.id, { group: e.target.value })}
-                          placeholder="Nhóm..."
-                          className="w-full min-h-[36px] p-1.5 text-slate-600 dark:text-slate-300 bg-transparent hover:bg-white dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-[#0B5D45] dark:focus:border-emerald-500 rounded-lg outline-none dark:placeholder-slate-400"
-                        />
-                      </td>
+                            <button
+                              type="button"
+                              onClick={() => deletePriceItem(p.id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                              title="Xóa hạng mục"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
 
-                      {/* Actions */}
-                      <td className="p-2.5 text-center align-top">
-                        <div className="flex items-center justify-center gap-1 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => duplicatePriceItem(p.id)}
-                            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-                            title="Nhân đôi hạng mục"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
+                      {isBreakdownExpanded && (
+                        <tr className="bg-slate-50/90 dark:bg-slate-800/40">
+                          <td colSpan={9} className="px-4 py-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                <Layers className="w-3.5 h-3.5 text-[#0B5D45] dark:text-emerald-400" />
+                                <span>Tách giá vốn cho {p.code}:</span>
+                              </div>
 
-                          <button
-                            type="button"
-                            onClick={() => deletePriceItem(p.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
-                            title="Xóa hạng mục"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                              <div className="flex flex-wrap items-center gap-3 flex-1 justify-end">
+                                <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                  <span className="font-semibold">Vật tư:</span>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={p.costMaterial ? formatMoneyInput(p.costMaterial) : ''}
+                                    onInput={(e) => formatMoneyLive(e.currentTarget)}
+                                    onChange={(e) =>
+                                      handleBreakdownPartUpdate(p, 'costMaterial', parseMoneyInput(e.target.value))
+                                    }
+                                    placeholder="0"
+                                    className="w-28 px-2 py-1 text-right text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-semibold text-slate-800 dark:text-slate-100"
+                                  />
+                                </label>
+
+                                <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                  <span className="font-semibold">Nhân công:</span>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={p.costLabor ? formatMoneyInput(p.costLabor) : ''}
+                                    onInput={(e) => formatMoneyLive(e.currentTarget)}
+                                    onChange={(e) =>
+                                      handleBreakdownPartUpdate(p, 'costLabor', parseMoneyInput(e.target.value))
+                                    }
+                                    placeholder="0"
+                                    className="w-28 px-2 py-1 text-right text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-semibold text-slate-800 dark:text-slate-100"
+                                  />
+                                </label>
+
+                                <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                  <span className="font-semibold">Máy:</span>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={p.costMachine ? formatMoneyInput(p.costMachine) : ''}
+                                    onInput={(e) => formatMoneyLive(e.currentTarget)}
+                                    onChange={(e) =>
+                                      handleBreakdownPartUpdate(p, 'costMachine', parseMoneyInput(e.target.value))
+                                    }
+                                    placeholder="0"
+                                    className="w-28 px-2 py-1 text-right text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md focus:border-[#0B5D45] dark:focus:border-emerald-500 outline-none tabular-nums font-semibold text-slate-800 dark:text-slate-100"
+                                  />
+                                </label>
+
+                                <button
+                                  type="button"
+                                  onClick={() => toggleBreakdownRow(p.id)}
+                                  className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                                >
+                                  Thu gọn
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </tbody>

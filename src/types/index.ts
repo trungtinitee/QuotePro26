@@ -17,6 +17,9 @@ export interface PriceItem {
   detail: string;
   unit: string;
   cost: number;
+  costMaterial?: number; // Giá vốn vật tư
+  costLabor?: number;    // Giá vốn nhân công
+  costMachine?: number;  // Giá vốn máy thi công
   profitFactor: number;
   price: number;
   group: string;
@@ -36,6 +39,9 @@ export interface QuoteRow {
   price: number;
   qty: number;
   cost?: number;
+  costMaterial?: number; // Giá vốn vật tư
+  costLabor?: number;    // Giá vốn nhân công
+  costMachine?: number;  // Giá vốn máy thi công
   profitFactor?: number;
   group?: string;
   detailIsCustom?: boolean;

@@ -295,9 +295,25 @@ function parseValidCost(costValue: unknown, priceFallback: unknown): number {
   return Number(priceFallback) || 0;
 }
 
+function parseOptionalCostPart(value: unknown): number | undefined {
+  if (
+    value !== undefined &&
+    value !== null &&
+    value !== '' &&
+    Number.isFinite(Number(value)) &&
+    Number(value) >= 0
+  ) {
+    return Number(value);
+  }
+  return undefined;
+}
+
 function normalizeLoadedPrices(rawPrices: any[]): PriceItem[] {
   return rawPrices.map((p: any) => {
     const cost = parseValidCost(p.cost, p.price);
+    const costMaterial = parseOptionalCostPart(p.costMaterial);
+    const costLabor = parseOptionalCostPart(p.costLabor);
+    const costMachine = parseOptionalCostPart(p.costMachine);
     const profitFactor = parseValidProfitFactor(p.profitFactor, 1.2);
     const hasValidPrice =
       p.price !== undefined &&
@@ -309,6 +325,9 @@ function normalizeLoadedPrices(rawPrices: any[]): PriceItem[] {
       ...p,
       globalKey: p.globalKey || createGlobalKey(),
       cost,
+      costMaterial,
+      costLabor,
+      costMachine,
       profitFactor,
       price: hasValidPrice ? Number(p.price) : Math.round(cost * profitFactor),
     };
@@ -700,7 +719,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const next = prev.map((p) => {
           if (p.id !== id) return p;
           const updated = { ...p, ...patch };
-          if ('cost' in patch || 'profitFactor' in patch) {
+          const touchedBreakdown =
+            'costMaterial' in patch || 'costLabor' in patch || 'costMachine' in patch;
+          const touchedDirectCost = 'cost' in patch && !touchedBreakdown;
+
+          if (touchedBreakdown && !('cost' in patch)) {
+            const m = parseOptionalCostPart(updated.costMaterial) ?? 0;
+            const l = parseOptionalCostPart(updated.costLabor) ?? 0;
+            const mc = parseOptionalCostPart(updated.costMachine) ?? 0;
+            const hasAny = m > 0 || l > 0 || mc > 0;
+            updated.costMaterial = hasAny ? m : undefined;
+            updated.costLabor = hasAny ? l : undefined;
+            updated.costMachine = hasAny ? mc : undefined;
+            updated.cost = m + l + mc;
+          } else if (touchedDirectCost) {
+            updated.costMaterial = undefined;
+            updated.costLabor = undefined;
+            updated.costMachine = undefined;
+          }
+
+          if ('cost' in patch || touchedBreakdown || 'profitFactor' in patch) {
             const cost =
               updated.cost !== undefined &&
               updated.cost !== null &&
@@ -934,6 +972,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         Number(values.cost) >= 0
           ? Number(values.cost)
           : 0;
+      const costMaterialVal = parseOptionalCostPart(values.costMaterial);
+      const costLaborVal = parseOptionalCostPart(values.costLabor);
+      const costMachineVal = parseOptionalCostPart(values.costMachine);
+      const hasBreakdown =
+        (costMaterialVal ?? 0) > 0 || (costLaborVal ?? 0) > 0 || (costMachineVal ?? 0) > 0;
+      const breakdownFields = {
+        costMaterial: hasBreakdown ? (costMaterialVal ?? 0) : undefined,
+        costLabor: hasBreakdown ? (costLaborVal ?? 0) : undefined,
+        costMachine: hasBreakdown ? (costMachineVal ?? 0) : undefined,
+      };
       const factor = parseValidProfitFactor(values.profitFactor, 1.2);
       const price = Math.round(cost * factor);
       const name = String(values.name || row.itemName || '').trim();
@@ -966,6 +1014,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           detail,
           unit,
           cost,
+          ...breakdownFields,
           profitFactor: factor,
           price,
           group,
@@ -981,6 +1030,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           name: detail,
           unit,
           cost,
+          ...breakdownFields,
           profitFactor: factor,
           price,
           group,
@@ -998,6 +1048,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             unit,
             group,
             cost,
+            ...breakdownFields,
             profitFactor: factor,
             price,
           };
@@ -1013,6 +1064,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             detail,
             unit,
             cost,
+            ...breakdownFields,
             profitFactor: factor,
             price,
             group,
@@ -1038,6 +1090,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 name: detail,
                 unit,
                 cost,
+                ...breakdownFields,
                 profitFactor: factor,
                 price,
                 group,
@@ -1063,6 +1116,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             unit,
             group,
             cost,
+            ...breakdownFields,
             profitFactor: factor,
             price,
           };
@@ -1078,6 +1132,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             detail,
             unit,
             cost,
+            ...breakdownFields,
             profitFactor: factor,
             price,
             group,
@@ -1096,6 +1151,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           name: detail,
           unit,
           cost,
+          ...breakdownFields,
           profitFactor: factor,
           price,
           group,
@@ -1132,6 +1188,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         unit: p.unit,
         price: p.price,
         cost: p.cost,
+        costMaterial: p.costMaterial,
+        costLabor: p.costLabor,
+        costMachine: p.costMachine,
         profitFactor: p.profitFactor,
         group: p.group,
         detailIsCustom: false,
@@ -1153,7 +1212,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast('Không tìm thấy hạng mục này trong bảng giá.', 'error');
         return;
       }
-      updateQuoteRow(rowId, { price: cat.price });
+      updateQuoteRow(rowId, {
+        price: cat.price,
+        cost: cat.cost,
+        costMaterial: cat.costMaterial,
+        costLabor: cat.costLabor,
+        costMachine: cat.costMachine,
+        profitFactor: cat.profitFactor,
+      });
       showToast(`Đã cập nhật đơn giá ${cat.name}: ${cat.price.toLocaleString('vi-VN')} đ.`);
     },
     [currentQuote.rows, findCatalogPrice, updateQuoteRow, showToast]
@@ -1231,7 +1297,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (r.type !== 'item') return r;
         const cat = findCatalogPrice(r);
         if (!cat) return r;
-        return { ...r, price: cat.price };
+        return {
+          ...r,
+          price: cat.price,
+          cost: cat.cost,
+          costMaterial: cat.costMaterial,
+          costLabor: cat.costLabor,
+          costMachine: cat.costMachine,
+          profitFactor: cat.profitFactor,
+        };
       }),
     }));
     showToast(`Đã cập nhật đơn giá mới cho ${diffs.length} hạng mục.`);
@@ -1266,6 +1340,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           detail: r.name || '',
           unit: r.unit || 'cái',
           cost: costVal,
+          costMaterial: parseOptionalCostPart(r.costMaterial),
+          costLabor: parseOptionalCostPart(r.costLabor),
+          costMachine: parseOptionalCostPart(r.costMachine),
           profitFactor: factorVal,
           price: priceVal,
           group: r.group || 'Chung',
@@ -1333,6 +1410,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         detail: r.name || '',
         unit: r.unit || 'cái',
         cost: costVal,
+        costMaterial: parseOptionalCostPart(r.costMaterial),
+        costLabor: parseOptionalCostPart(r.costLabor),
+        costMachine: parseOptionalCostPart(r.costMachine),
         profitFactor: factorVal,
         price: priceVal,
         group: r.group || 'Chung',
@@ -1600,6 +1680,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             detail: p?.detail || '',
             unit: p?.unit || 'cái',
             cost,
+            costMaterial: parseOptionalCostPart(p?.costMaterial),
+            costLabor: parseOptionalCostPart(p?.costLabor),
+            costMachine: parseOptionalCostPart(p?.costMachine),
             profitFactor,
             price: hasValidPrice ? Number(p.price) : Math.round(cost * profitFactor),
             group: p?.group || 'Chung',
